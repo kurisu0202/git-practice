@@ -187,7 +187,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lamp);outline-o
       <p class="note">相棒は「部屋に入る」から一覧で選ぶか、合言葉を入れて参加できます。先に始めても、途中から合流できます。</p>
     </div>
     <p class="note" id="netNote">読み込み中…</p>
-    <p class="note">敵や宝箱から武器・防具・装飾品・技の書が落ちます。同じ属性を2つ・4つそろえると共鳴し、違う属性が重なると反応が起きます。技は続けて使うと「つなぎ」、ふたりで重ねると「連携」。<br>光る輪をまとった敵は強化個体で、よい装備を落としやすい。敵を全滅させると階段が開き、ふたりとも乗ると次の階へ。<br>拠点の村では、金貨で装備や技を買い、灯の欠片でずっと残る強化ができます。番人を倒すたびに村へ戻れます。</p>
+    <p class="note">敵や宝箱から武器・防具・装飾品・技の書が落ちます。名前に色がついた装備ほど良い品です。同じ属性（炎・氷・雷・毒・血）を2つ、4つとそろえると、さらに強くなります。<br>光る輪をまとった敵は手ごわい代わりに、良い装備を落としやすい。敵を全滅させると階段が開き、ふたりとも乗ると次の階へ。<br>拠点の村では、金貨で装備や技を買い、灯の欠片でずっと残る強化ができます。番人を倒すたびに村へ戻れます。</p>
     <p class="keys">キーボード: WASD/矢印で移動・J 攻撃・K ダッシュ・L 技1・O 技2・E 拾う・I 装備</p>
   </section>
 
@@ -203,9 +203,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lamp);outline-o
   <section class="ov" id="gear" hidden>
     <h2>装備</h2>
     <div class="slots" id="gearSlots"></div>
-    <h3>共鳴と反応</h3>
+    <h3>そろえると強くなる</h3>
     <div class="resolist" id="gearReso"></div>
-    <h3>能力</h3>
+    <h3>いまの強さ</h3>
     <div class="mystats" id="gearStats"></div>
     <div class="menu"><button class="btn primary" id="bGearClose">とじる</button></div>
     <p class="note" id="gearNote"></p>
@@ -371,7 +371,7 @@ function renderTown(M){
 /* ================= 装備データ ================= */
 const ELS=['fire','ice','thunder','poison','blood'];
 const EL={fire:{n:'炎',adj:'燃える',c:'#ff6a3d'},ice:{n:'氷',adj:'凍てつく',c:'#7fd8ff'},thunder:{n:'雷',adj:'轟く',c:'#ffe45e'},poison:{n:'毒',adj:'蝕む',c:'#8fe36b'},blood:{n:'血',adj:'血濡れの',c:'#ff4d6a'}};
-const RAR=[{n:'並',c:'#cfc6b8'},{n:'魔法',c:'#6aa8ff'},{n:'希少',c:'#ffd04a'},{n:'伝説',c:'#ff8a3d'}];
+const RAR=[{n:'ふつう',c:'#cfc6b8'},{n:'良品',c:'#6aa8ff'},{n:'逸品',c:'#ffd04a'},{n:'伝説',c:'#ff8a3d'}];
 const WK=['sword','spear','hammer','dagger','bow','staff'];
 const BASES={
   sword: {slot:0,n:'剣',   dmg:12,cd:.40,range:24,arc:1.15,kind:'arc',kb:7, d:'前方を扇状に斬る'},
@@ -418,12 +418,12 @@ const AF={
   dashfire:{f:()=>'ダッシュの跡が燃える',a:1,b:1,fixed:true},
 };
 const UQ={
-  twin:   {n:'双子の灯',d:'技がすべて0.5秒後にもう一度発動する'},
-  storm:  {n:'嵐呼び',d:'すべての攻撃が連鎖雷を起こす'},
-  phoenix:{n:'不死鳥の羽',d:'各階で1度だけ、倒れずにHP50%で踏みとどまる'},
-  glacier:{n:'氷河の心',d:'攻撃を受けると周りの敵を凍らせる'},
-  hydra:  {n:'多頭の業',d:'飛び道具 +2。近接武器は斬撃波も飛ばす'},
-  night:  {n:'夜の王',d:'吸収 +6%、倒すたびHP +4'},
+  twin:   {n:'双子の灯',d:'技がすべて、すぐにもう一度出る'},
+  storm:  {n:'嵐呼び',d:'攻撃するたびに雷が周りの敵に飛ぶ'},
+  phoenix:{n:'不死鳥の羽',d:'各階で1度だけ、倒れずにHP半分で踏みとどまる'},
+  glacier:{n:'氷河の心',d:'攻撃を受けると周りの敵が凍って止まる'},
+  hydra:  {n:'多頭の業',d:'飛び道具が2本増える。近くを斬る武器は斬撃も飛ばす'},
+  night:  {n:'夜の王',d:'攻撃するたび、敵を倒すたびにHPが回復する'},
 };
 // 技
 const SK={
@@ -435,9 +435,9 @@ const SK={
   leap:  {n:'跳躍',    cd:7, t:'移動',pw:1.4,r:34,d:'狙った方へ跳び、着地点を叩く。跳んでいる間は無敵'},
   vortex:{n:'渦',      cd:12,t:'範囲',pw:1.8,r:60,d:'敵を一点に吸い寄せてから破裂させる'},
   cloud: {n:'毒霧',    cd:11,t:'設置',pw:.35,r:34,dur:5,d:'触れた敵に毒を重ね続ける霧を撒く'},
-  ward:  {n:'結界',    cd:15,t:'支援',r:50,dur:4,d:'自分と近くの相棒の受けるダメージ -60%'},
-  frenzy:{n:'狂化',    cd:16,t:'強化',dur:5,d:'攻撃速度 +60%、吸収 +5%'},
-  mend:  {n:'癒しの灯',cd:18,t:'支援',r:60,d:'自分と近くの相棒のHPを30%回復'},
+  ward:  {n:'結界',    cd:15,t:'支援',r:50,dur:4,d:'しばらくの間、自分と近くの相棒の受けるダメージを大きく減らす'},
+  frenzy:{n:'狂化',    cd:16,t:'強化',dur:5,d:'しばらくの間、攻撃がとても速くなり、攻撃するとHPが回復する'},
+  mend:  {n:'癒しの灯',cd:18,t:'支援',r:60,d:'自分と近くの相棒のHPを回復する'},
 };
 const SKIDS=Object.keys(SK);
 const SKMOD={
@@ -448,19 +448,34 @@ const SKMOD={
   multi:{f:v=>'数 +'+v,a:2,b:3,need:'n0'},
   echo: {f:()=>'0.5秒後にもう一度発動',a:1,b:1,need:'pw'},
 };
-const ELHIT={fire:'当たった敵を必ず燃やす',ice:'当たった敵を必ず冷やす',thunder:'当たると50%で連鎖雷',poison:'当たった敵に毒を重ねる',blood:'当たるとダメージの8%を吸収'};
+const ELHIT={fire:'当たった敵を必ず燃やす',ice:'当たった敵の動きを必ず遅くする',thunder:'当たるとときどき雷が周りの敵に飛ぶ',poison:'当たった敵を毒にする',blood:'当たるとHPが少し回復する'};
 const RESO={
-  fire:   ['燃焼ダメージ +60%','燃えている敵が倒れると爆発する'],
-  ice:    ['冷えた敵へのダメージ +30%','冷やした敵を40%で凍結させる'],
-  thunder:['連鎖雷が2体多く跳ぶ','5回攻撃するごとに落雷'],
-  poison: ['毒の重ねがけ上限 3→6','毒の敵が倒れると毒霧を撒く'],
-  blood:  ['HP半分以下で吸収2倍','減ったHPに応じて攻撃力アップ（最大+60%）'],
+  fire:   ['燃やしたときのダメージが増える','燃えている敵が倒れると爆発する'],
+  ice:    ['動きが遅くなった敵に大きなダメージ','冷やした敵がときどき凍って止まる'],
+  thunder:['雷がもっと多くの敵に飛ぶ','5回攻撃するたびに雷が落ちる'],
+  poison: ['毒をもっと重ねられる','毒の敵が倒れると周りにも毒が広がる'],
+  blood:  ['HPが半分以下のとき、回復する量が2倍','HPが減っているほど攻撃が強くなる'],
 };
 const REACT=[
   {a:'fire',b:'ice',n:'蒸気爆発',d:'燃えている敵を冷やす（または逆）と、周りごと大爆発'},
-  {a:'thunder',b:'poison',n:'感電毒',d:'毒の敵に連鎖雷が当たると、周りの敵にも毒が移る'},
-  {a:'blood',b:'fire',n:'血の炎',d:'燃えている敵からは吸収量が2倍'},
+  {a:'thunder',b:'poison',n:'感電毒',d:'毒の敵に雷が飛ぶと、周りの敵にも毒が移る'},
+  {a:'blood',b:'fire',n:'血の炎',d:'燃えている敵を攻撃すると、回復する量が2倍'},
 ];
+const AFT={dmg:'攻撃が強くなる',aspd:'攻撃が速くなる',crit:'大当たりが出やすくなる',critd:'大当たりのダメージが増える',hp:'体力が増える',def:'受けるダメージが減る',
+  move:'足が速くなる',leech:'攻撃するとHPが回復する',onkill:'敵を倒すとHPが回復する',thorns:'さわってきた敵にやり返す',burn:'攻撃でときどき敵を燃やす',
+  chill:'攻撃でときどき敵の動きを遅くする',chain:'攻撃でときどき雷が周りの敵に飛ぶ',poison:'攻撃でときどき敵を毒にする',boom:'倒した敵がときどき爆発する',
+  skp:'技が強くなる',skcd:'技を早く使い直せる',skarea:'技の届く範囲が広がる',dashcd:'ダッシュを早く使い直せる',dodge:'ときどき敵の攻撃をよける',light:'灯りが広がる'};
+const tier=(v,a,b)=>{const t=b>a?(v-a)/(b-a):1;return t<.34?'小':t<.67?'中':'大';};
+function afText(k,v){
+  if(k==='proj')return'飛び道具が'+v+'本増える';if(k==='pierce')return'矢が敵をつらぬく';if(k==='dashfire')return'ダッシュの跡が燃える';
+  return AFT[k]+'（'+tier(v,AF[k].a,AF[k].b)+'）';
+}
+function modText(k,v){
+  if(k==='echo')return'すぐにもう一度出る';if(k==='multi')return'出る数が'+v+'増える';
+  const t={pow:'さらに強い',area:'範囲が広い',cdr:'早く使い直せる',dur:'効果が長く続く'}[k];return t+'（'+tier(v,SKMOD[k].a,SKMOD[k].b)+'）';
+}
+const ELTXT={fire:'攻撃でときどき敵を燃やす',ice:'攻撃でときどき敵の動きを遅くする',thunder:'攻撃でときどき雷が周りの敵に飛ぶ',poison:'攻撃でときどき敵を毒にする',blood:'攻撃するとHPが少し回復する'};
+const often=c=>c<.2?'まれに':c<.45?'ときどき':c<.8?'よく':'ほぼ毎回';
 const IC=new Map();
 function itemFromCode(c){return Array.isArray(c)?genItem(c[0],c[1]):null;}
 function genItem(s,f){
@@ -662,17 +677,17 @@ function drawSpr(img,x,y,flip){
 
 /* ================= ルール ================= */
 const UPS={
-  atk:{n:'刃を研ぐ',d:'攻撃力 +15%'},
-  hp:{n:'頑丈な体',d:'最大HP +25、HPも25回復'},
-  heal:{n:'携帯食',d:'HPを最大値の半分回復'},
-  spd:{n:'軽い靴',d:'移動速度 +10%'},
-  rate:{n:'早業',d:'攻撃速度 +12%'},
-  reach:{n:'長い腕',d:'近接攻撃の届く距離 +5'},
-  skill:{n:'技の心得',d:'技の威力 +20%、待ち時間 -10%'},
-  dash:{n:'影歩き',d:'ダッシュの待ち時間 -0.25秒'},
-  vamp:{n:'吸命',d:'敵を倒すたびHPが3回復'},
-  light:{n:'明るい灯',d:'灯りの届く範囲が広がる'},
-  crit:{n:'鷹の目',d:'会心率 +8%'},
+  atk:{n:'刃を研ぐ',d:'攻撃が強くなる'},
+  hp:{n:'頑丈な体',d:'体力が増えて、HPも少し回復する'},
+  heal:{n:'携帯食',d:'HPを半分回復する'},
+  spd:{n:'軽い靴',d:'足が速くなる'},
+  rate:{n:'早業',d:'攻撃が速くなる'},
+  reach:{n:'長い腕',d:'近くを斬る攻撃が、少し遠くまで届く'},
+  skill:{n:'技の心得',d:'技が強くなり、早く使い直せる'},
+  dash:{n:'影歩き',d:'ダッシュを早く使い直せる'},
+  vamp:{n:'吸命',d:'敵を倒すたびにHPが少し回復する'},
+  light:{n:'明るい灯',d:'灯りが広がり、遠くまで見える'},
+  crit:{n:'鷹の目',d:'大当たりが出やすくなる'},
   m_hp:{meta:1},m_atk:{meta:1},m_sk:{meta:1},
 };
 const UKEYS=Object.keys(UPS);
@@ -684,7 +699,7 @@ const DROP=[.08,.07,.12,.25,0,.12,.06,.02,.2,.2,.5,.15,.12,.3,.15,0];
 const GOLD=[2,2,3,6,60,4,2,1,6,6,14,4,4,8,5,0];
 // 灯の祭壇で買える、ずっと残る強化
 const METAK=['hp','atk','sk','gold'];
-const META={hp:{n:'体力',d:'最大HP +10'},atk:{n:'腕力',d:'攻撃力 +4%'},sk:{n:'技量',d:'技の威力 +5%'},gold:{n:'蓄え',d:'探索を始めるときの金貨 +40'}};
+const META={hp:{n:'体力',d:'体力が増える'},atk:{n:'腕力',d:'攻撃が強くなる'},sk:{n:'技量',d:'技が強くなる'},gold:{n:'蓄え',d:'探索を始めるときの金貨が増える'}};
 const metaKeys=mt=>{const a=[];for(let i=0;i<3;i++)for(let k=0;k<(mt[i]|0);k++)a.push('m_'+METAK[i]);return a;};
 const NPCS={smith:{n:'鍛冶屋ガンツ',say:'いい鉄が入ってるぞ。見ていきな。'},sage:{n:'技の師シノ',say:'技は組み合わせてこそ、じゃ。'},brew:{n:'薬師ミル',say:'次の探索のあいだ効く薬だよ。'},
   shrine:{n:'灯の祭壇',say:'灯の欠片を捧げると、力がずっと残る。'},stash:{n:'倉庫',say:'預けた装備は、全滅しても無くならない。'},gate:{n:'迷宮の入口',say:''}};
@@ -1350,7 +1365,7 @@ function showFx(f){
   else if(f.k==='w'){ring(f.x,f.y,f.v,'#ffffff',.5);ring(f.x,f.y,f.v*.6,'#ffc861',.4);puff(f.x,f.y,26,'#ffe9b0',f.v*2.4,.5,1);ptxt(f.x,f.y-16,'連携！','#ffe08a',true);shake=Math.max(shake,.14);}
   else if(f.k==='n'){ptxt(f.x,f.y,'つなぎ','#ffd08a');}
   else if(f.k==='ss'){ptxt(f.x,f.y,'灯の欠片 +'+f.v,'#ffb347',true);}
-  else if(f.k==='sh'){ptxt(f.x,f.y,'防'+f.v,'#aab4c8');puff(f.x,f.y+6,4,'#d9a23a',30,.25,1);}
+  else if(f.k==='sh'){ptxt(f.x,f.y,'盾で防がれた','#aab4c8');puff(f.x,f.y+6,4,'#d9a23a',30,.25,1);}
   else if(f.k==='bk'){puff(f.x,f.y,12,'#b48cff',50,.4,1);}
   else if(f.k==='hl'){ring(f.x,f.y,f.v,'#7dffa0',.5);}
   else if(f.k==='gs'){ring(f.x,f.y,f.v,'#ff9a3d',.4);puff(f.x,f.y,20,'#8a7a6a',f.v*2,.5,1);shake=Math.max(shake,.15);}
@@ -1456,7 +1471,7 @@ function render(dt){
   if(M.town&&mode!=='title'){for(const n of M.npcs)if(n.k!=='gate')ents.push({y:n.y,n});for(const l of M.lamps)ents.push({y:l.y,l});for(const vl of M.vill||[])ents.push({y:vl.y,vl});}
   ents.sort((a,b)=>a.y-b.y);
   for(const o of ents){if(o.p)drawPlayer(o.p);else if(o.e)drawEnemy(o.e);else if(o.n)drawNpc(o.n);else if(o.l)drawLamp(o.l);else if(o.vl)drawVillager(o.vl);else drawTurret(o.t);}
-  if(M.town)for(const e of v.enemies)if(e.t===15){ctx.font='8px "DotGothic16",monospace';ctx.textAlign='center';ctx.fillStyle='#000';ctx.fillText('かかし  秒間 '+Math.round(v.dps),e.x+.5,e.y-15.5);ctx.fillStyle='#ffe2a6';ctx.fillText('かかし  秒間 '+Math.round(v.dps),e.x,e.y-16);}
+  if(M.town)for(const e of v.enemies)if(e.t===15){ctx.font='8px "DotGothic16",monospace';ctx.textAlign='center';ctx.fillStyle='#000';ctx.fillText('かかし  強さ '+Math.round(v.dps),e.x+.5,e.y-15.5);ctx.fillStyle='#ffe2a6';ctx.fillText('かかし  強さ '+Math.round(v.dps),e.x,e.y-16);}
   for(const b of v.bullets){const X=Math.round(b.x),Y=Math.round(b.y);
     if(b.t===0||b.t===1){ctx.fillStyle=b.t?'#c77dff':'#ffb347';ctx.fillRect(X-2,Y-2,4,4);ctx.fillStyle='#fff';ctx.fillRect(X-1,Y-1,2,2);}
     else if(b.t===2){ctx.fillStyle='#f4ecd8';ctx.fillRect(X-1,Y-1,3,3);ctx.fillStyle='#fff';ctx.fillRect(X,Y,1,1);}
@@ -1693,36 +1708,37 @@ function readInput(){
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function mainLine(it){
   if(it.slot===3){const D=SK[it.sk];const pw=[1,1.2,1.45,1.75][it.rar]*(1+.08*(it.lv-1));
-    return{txt:D.t+' ・ 待ち時間 '+D.cd+'秒'+(D.pw?' ・ 威力 ×'+(pw*D.pw).toFixed(2):'')+'　'+D.d,val:pw};}
+    return{txt:D.cd+'秒ごとに使える',sub:D.d,val:pw};}
   const B=BASES[it.base];
-  if(it.slot===0){const lvM=1+.12*(it.lv-1)+[0,.08,.18,.3][it.rar];return{txt:'攻撃 '+Math.round(B.dmg*lvM)+' ・ 間隔 '+B.cd.toFixed(2)+'秒 ・ '+B.d,val:B.dmg*lvM/B.cd};}
-  if(it.slot===1){const m=1+.08*(it.lv-1);const hp=Math.round((B.hp||0)*m),df=Math.round((B.def||0)*(1+.03*(it.lv-1))*100);
-    let t='HP +'+hp+' ・ 防御 '+df+'%';if(B.spd)t+=' ・ 速さ '+(B.spd>0?'+':'')+Math.round(B.spd*100)+'%';if(B.skMul)t+=' ・ 技の威力 +20% ・ 待ち時間 -12%';return{txt:t,val:hp+df*3};}
-  const parts=[];if(B.crit)parts.push('会心率 +'+Math.round(B.crit*100)+'%');if(B.hp)parts.push('HP +'+B.hp);if(B.light)parts.push('灯り +'+B.light);if(B.skArea)parts.push('技の範囲 +'+Math.round(B.skArea*100)+'%');
-  return{txt:parts.join(' ・ '),val:0};
+  if(it.slot===0){const lvM=1+.12*(it.lv-1)+[0,.08,.18,.3][it.rar],dps=B.dmg*lvM/B.cd;
+    const sp=B.cd<.25?'とても速い':B.cd<.45?'速い':B.cd<.6?'ふつうの速さ':'遅いが重い';
+    return{txt:'強さ '+Math.round(dps)+' ・ '+sp,sub:B.d,val:dps};}
+  if(it.slot===1){const m=1+.08*(it.lv-1);const hp=Math.round((B.hp||0)*m),df=Math.round((B.def||0)*(1+.03*(it.lv-1))*100),val=hp+df*3;
+    const tr=B.spd>0?'身軽で、足が速くなる':B.spd<0?'重くて、足が少し遅くなる':B.skMul?'技が強くなり、早く使い直せる':'';
+    return{txt:'守り '+val,sub:tr,val};}
+  return{txt:{ring:'大当たりが出やすくなる',amulet:'体力が増える',charm:'灯りと技の範囲が広がる'}[it.base],sub:'',val:0};
 }
 function itemCard(it,cmp){
   const c=el('div','item');c.style.setProperty('--rc',RAR[it.rar].c);
   c.append(el('div','nm',it.nm));
-  const meta=el('div','meta');meta.append(el('span',null,RAR[it.rar].n+'の'+CATN[it.slot]+' ・ '+it.lv+'階'));
+  const meta=el('div','meta');meta.append(el('span',null,RAR[it.rar].n+'の'+CATN[it.slot]));
   if(it.el)meta.append(el('span','chip '+it.el,EL[it.el].n));
   c.append(meta);
-  const ml=mainLine(it);c.append(el('div','base',ml.txt));
+  const ml=mainLine(it);c.append(el('div','base',ml.txt));if(ml.sub)c.append(el('div','base',ml.sub));
   if(it.el){
-    if(it.slot===3)c.append(el('div','af',EL[it.el].n+'属性: '+ELHIT[it.el]+'（共鳴にも数える）'));
-    else{const t={fire:'攻撃で燃焼',ice:'攻撃で冷却',thunder:'攻撃で連鎖雷',poison:'攻撃で毒',blood:'与ダメージ吸収'}[it.el];
-      c.append(el('div','af',EL[it.el].n+'属性: '+t+(it.slot===0?'':'（小）')));}
+    if(it.slot===3)c.append(el('div','af',EL[it.el].n+': '+ELHIT[it.el]));
+    else c.append(el('div','af',EL[it.el].n+': '+(it.slot===0?ELTXT[it.el]:ELTXT[it.el].replace('ときどき','まれに').replace('少し回復','ほんの少し回復'))));
   }
-  for(const [k,v] of it.af)c.append(el('div','af',AF[k].f(v)));
-  for(const [k,v] of it.md||[])c.append(el('div','af',SKMOD[k].f(v)));
+  for(const [k,v] of it.af)c.append(el('div','af',afText(k,v)));
+  for(const [k,v] of it.md||[])c.append(el('div','af',modText(k,v)));
   if(it.uq)c.append(el('div','uq','★ '+UQ[it.uq].n+': '+UQ[it.uq].d));
   if(cmp!==undefined){
     if(!cmp){c.append(el('div','cmp up','空きの枠に入ります'));}
     else if(cmp.slot===it.slot){const a=mainLine(cmp).val,b=ml.val;
-      if(it.slot===0){const d=Math.round((b/a-1)*100);c.append(el('div','cmp '+(d>=0?'up':'dn'),'いまの武器より 秒間火力 '+(d>=0?'+':'')+d+'%'));}
-      else if(it.slot===1){const d=Math.round(b-a);c.append(el('div','cmp '+(d>=0?'up':'dn'),'いまの防具より 守り '+(d>=0?'+':'')+d));}
+      if(it.slot<2&&a>0){const r=b/a,nm=it.slot===0?'武器':'防具',w=it.slot===0?['強い','弱い']:['固い','やわらかい'];
+        c.append(el('div','cmp '+(r>1.03?'up':r<.97?'dn':''),r>1.03?'▲ いまの'+nm+'より'+w[0]:r<.97?'▼ いまの'+nm+'より'+w[1]:'＝ いまの'+nm+'と同じくらい'));}
       const cnt=x=>x.af.length+(x.md||[]).length+(x.uq?2:0)+(x.el?1:0);const ca=cnt(cmp),cb=cnt(it);
-      if(cb!==ca)c.append(el('div','cmp '+(cb>ca?'up':'dn'),'効果の数 '+ca+' → '+cb));}
+      if(cb!==ca)c.append(el('div','cmp '+(cb>ca?'up':'dn'),cb>ca?'▲ 特別な効果が多い':'▼ 特別な効果が少ない'));}
   }
   return c;
 }
@@ -1756,7 +1772,7 @@ function updateTown(){
   if(n.k==='smith'){
     sell(shop.smith,1);
     nodes.push(el('h4',null,'作り直し'));
-    nodes.push(el('p',null,'いまの装備を材料に、同じ枠の新しい装備を打ち直します。レア度は同じ以上、強さは次の階に合わせます。効果は変わります。'));
+    nodes.push(el('p',null,'いまの装備を材料にして、同じ種類の新しい装備に作り直します。品質は同じか、それ以上になります。特別な効果は変わります。'));
     const row=el('div','row');
     [[0,'武器'],[1,'防具']].forEach(([i,nm])=>{const it=itemFromCode(eq[i]);const c=it?rerollCost(it,fl):0;row.append(tbtn(nm+'（'+c+' 金貨）',!!it&&eco.gold>=c,()=>req(4,i)));});
     nodes.push(row);
@@ -1766,7 +1782,7 @@ function updateTown(){
       d.append(t,tbtn(s.sold?'済':s.pr+' 金貨',!s.sold&&eco.gold>=s.pr,()=>req(3,i),true));nodes.push(d);});
     nodes.push(el('p',null,'薬の効き目は、全滅して村へ戻るまで続きます。'));
   }else if(n.k==='shrine'){
-    METAK.forEach((k,i)=>{const lv=eco.mt[i];const d=el('div','line');const t=el('div',null,META[k].n+'　'+lv+' / 5');t.append(el('small',null,META[k].d+'（1段階ごと）'));
+    METAK.forEach((k,i)=>{const lv=eco.mt[i];const d=el('div','line');const t=el('div',null,META[k].n+'　'+lv+' / 5');t.append(el('small',null,META[k].d));
       d.append(t,tbtn(lv>=5?'最大':'欠片 '+(lv+1),lv<5&&eco.sh>=lv+1,()=>req(5,i),true));nodes.push(d);});
     nodes.push(el('p',null,'灯の欠片は、番人（3個）と強化個体（ときどき1個）が落とします。祭壇の強化は全滅しても消えません。最高到達 B'+eco.best));
   }else if(n.k==='stash'){
@@ -1857,19 +1873,36 @@ function openGear(){
   SLOTL.forEach((n,i)=>{slots.append(el('div','slotlbl',n));const it=itemFromCode(eq[i]);slots.append(it?itemCard(it):el('div','item empty','なし'));});
   const rl=$('#gearReso');rl.replaceChildren();
   for(const k of ELS){const n=st.res[k];const d=el('div',n>=2?'on':'off');d.style.color=n>=2?EL[k].c:'';
-    d.append(el('span',null,EL[k].n+' '+n+'/4　'));
-    d.append(el('span',null,'(2) '+RESO[k][0]+(n>=2?' ✓':'')));d.append(el('br'));d.append(el('span',null,'(4) '+RESO[k][1]+(n>=4?' ✓':'')));rl.append(d);}
+    d.append(el('span',null,EL[k].n+'の装備・技: いま '+n+'個'));d.append(el('br'));
+    d.append(el('span',null,(n>=2?'✓ ':'　 ')+'2個で: '+RESO[k][0]));d.append(el('br'));d.append(el('span',null,(n>=4?'✓ ':'　 ')+'4個で: '+RESO[k][1]));rl.append(d);}
   for(const r of REACT){const on=st.res[r.a]>=1&&st.res[r.b]>=1;const d=el('div',on?'on':'off');d.style.color=on?'var(--text)':'';
-    d.textContent='反応「'+r.n+'」（'+EL[r.a].n+'＋'+EL[r.b].n+'）: '+r.d+(on?' ✓':'');rl.append(d);}
+    d.textContent=(on?'✓ ':'')+EL[r.a].n+'と'+EL[r.b].n+'を両方持つと「'+r.n+'」: '+r.d;rl.append(d);}
   const both=st.sk[0]&&st.sk[1];
-  const tn=el('div',both?'on':'off');tn.style.color=both?'var(--lamp)':'';tn.textContent='つなぎ: 技を使ってから2.5秒以内にもう一方の技を使うと、威力1.35倍'+(both?' ✓':'（技が2つ必要）');rl.append(tn);
-  const lk=el('div',mode==='solo'?'off':'on');lk.style.color=mode==='solo'?'':'var(--lamp)';lk.textContent='連携（ふたり）: 相棒の技が当たった敵に2秒以内に自分の技を当てると、連携爆発';rl.append(lk);
+  const tn=el('div',both?'on':'off');tn.style.color=both?'var(--lamp)':'';tn.textContent=(both?'✓ ':'')+'つなぎ: 技を使ってすぐにもう一方の技を使うと、後の技が強くなる'+(both?'':'（技が2つ必要）');rl.append(tn);
+  const lk=el('div',mode==='solo'?'off':'on');lk.style.color=mode==='solo'?'':'var(--lamp)';lk.textContent='連携（ふたり）: 相棒の技が当たった敵に、すぐ自分の技を当てると爆発が起きる';rl.append(lk);
   const ms=$('#gearStats');ms.replaceChildren();
-  const rows=[['攻撃力',Math.round(st.dmg)],['攻撃間隔',st.atkCd.toFixed(2)+'秒'],['会心率',Math.round(st.crit*100)+'%'],['会心ダメージ','×'+st.critD.toFixed(2)],
-    ['最大HP',st.maxHp],['受けるダメージ','-'+Math.round(st.def*100)+'%'],['回避率',Math.round(st.dodge*100)+'%'],['移動速度',Math.round(st.spd)],
-    ['吸収',Math.round(st.leech*100)+'%'],['燃焼',Math.round(st.burn*100)+'%'],['冷却',Math.round(st.chill*100)+'%'],['連鎖雷',Math.round(Math.min(1,st.chain)*100)+'%'],
-    ['毒',Math.round(st.poison*100)+'%'],['撃破時爆発',Math.round(st.boom*100)+'%'],['技の基本威力',Math.round(st.skBase)],['技の待ち時間','-'+Math.round(st.skCdr*100)+'%']];
-  for(const [a,b] of rows){const s=el('span');s.append(el('span',null,a),el('b',null,String(b)));ms.append(s);}
+  const word=(v,th,ws)=>{for(let i=0;i<th.length;i++)if(v<th[i])return ws[i];return ws[ws.length-1];};
+  const rows=[['攻撃の強さ',Math.round(st.dmg/st.atkCd)],['技の強さ',Math.round(st.skBase)],['体力',st.maxHp],
+    ['守り',word(st.def,[.05,.15,.3],['ふつう','少し固い','固い','とても固い'])],
+    ['足の速さ',word(st.spd,[62,75,85],['遅め','ふつう','速い','とても速い'])],
+    ['大当たり',word(st.crit,[.1,.25,.45],['たまに出る','ときどき出る','よく出る','とてもよく出る'])]];
+  for(const [a,b] of rows){const sp=el('span');sp.append(el('span',null,a),el('b',null,String(b)));ms.append(sp);}
+  const fx=[];
+  if(st.burn>0)fx.push('攻撃で'+often(st.burn)+'敵を燃やす（少しずつダメージ）');
+  if(st.chill>0)fx.push('攻撃で'+often(st.chill)+'敵の動きを遅くする');
+  if(st.chain>0)fx.push('攻撃で'+often(st.chain)+'雷が周りの敵に飛ぶ');
+  if(st.poison>0)fx.push('攻撃で'+often(st.poison)+'敵を毒にする（少しずつダメージ）');
+  if(st.boom>0)fx.push('倒した敵が'+often(st.boom)+'爆発する');
+  if(st.leech>0)fx.push('攻撃するとHPが回復する');
+  if(st.vamp>0)fx.push('敵を倒すとHPが回復する');
+  if(st.dodge>0)fx.push(often(st.dodge)+'敵の攻撃をよける');
+  if(st.thorns>0)fx.push('さわってきた敵にやり返す');
+  if(st.dashfire)fx.push('ダッシュの跡が燃える');
+  if(st.proj>0)fx.push('飛び道具が'+st.proj+'本増える');
+  for(const k in st.uq)fx.push('★ '+UQ[k].d);
+  const fxBox=el('span');fxBox.style.cssText='grid-column:1/-1;display:block;border:0;line-height:1.7;margin-top:6px';
+  fxBox.textContent=fx.length?'いま働いている特別な効果: '+fx.join(' ／ '):'特別な効果は、まだありません。色のついた名前の装備を探しましょう。';
+  ms.append(fxBox);
   $('#gearNote').textContent=mode==='solo'?'ひとりのときは、この画面を開いている間は時間が止まります。':'ふたりのときは時間が止まりません。安全な場所で開きましょう。';
   $('#gear').hidden=false;
 }

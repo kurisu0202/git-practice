@@ -89,6 +89,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lamp);outline-o
 #npc .line{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:13px;border:1px solid var(--line);padding:8px 10px;background:var(--panel)}
 #npc .line small{display:block;color:var(--muted);font-size:11px}
 .purse{font-size:12px;color:var(--lamp);font-variant-numeric:tabular-nums}
+#netq{color:var(--good);font-size:11px}#netq.bad{color:var(--danger)}
 
 /* ---------- オーバーレイ ---------- */
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:18px;
@@ -165,6 +166,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lamp);outline-o
       <div class="bar p2" id="bar1" hidden><b>相棒</b><div class="track"><div class="fill"></div></div></div>
       <div class="reso" id="resoHud"></div>
       <div class="purse" id="purse"></div>
+      <div class="purse" id="netq"></div>
     </div>
     <div class="floorbox"><strong id="floorNum">B1</strong><span id="objective">敵 0</span><button id="bGear">装備</button></div>
   </div>
@@ -1284,7 +1286,7 @@ function snapshot(){
     (e.burn>0?1:0)|(e.pois>0?2:0)|(e.chill>0?4:0)|(e.frz>0?8:0)|(e.hasteT>0?16:0),Math.round((e.t===14?e.aim:e.face)*100),e.elite|0]);
   const b=S.bu.slice(-30).map(b=>[b.id,Math.round(b.x),Math.round(b.y),b.t]).concat(S.pb.slice(-24).map(b=>[b.id,Math.round(b.x),Math.round(b.y),b.t]));
   const x=S.fx.filter(f=>f.t>S.time-.7).map(f=>[f.id,f.k,f.x,f.y,f.o,f.v,f.x2,f.y2]);
-  const snap={r:S.run,f:S.floor,sd:S.seed,ph:S.phase,so:(S.so||S.town)?1:0,tw:S.town?1:0,gt:Math.round(S.gateT*100),dp:Math.round(S.dps),k:S.kills,cb:S.combos,g:S.guestPeer,sp:S.sp,p:P,e,b,
+  const snap={pe:net.gi?net.gi.pt:0,sq:++nq.sq,r:S.run,f:S.floor,sd:S.seed,ph:S.phase,so:(S.so||S.town)?1:0,tw:S.town?1:0,gt:Math.round(S.gateT*100),dp:Math.round(S.dps),k:S.kills,cb:S.combos,g:S.guestPeer,sp:S.sp,p:P,e,b,
     h:S.he.map(h=>[h.id,Math.round(h.x),Math.round(h.y)]),it:S.it.map(i=>[i.id,Math.round(i.x),Math.round(i.y),i.s,i.f]),
     c:S.ch.map(c=>[c.id,c.x,c.y,c.open?1:0]),z:S.fz.slice(-14).map(z=>[Math.round(z.x),Math.round(z.y)]),
     tu:S.tu.map(t=>[Math.round(t.x),Math.round(t.y),elIdx(t.el)]),cl:S.cl.map(c=>[Math.round(c.x),Math.round(c.y),Math.round(c.r),elIdx(c.el)]),
@@ -1302,6 +1304,7 @@ function guestInit(){
 }
 function applySnap(s){
   if(!s||typeof s!=='object'||!Array.isArray(s.p))return;
+  if(s.sq!==nq.lastSq){nq.lastSq=s.sq;nq.n++;if(s.pe>0){const r=performance.now()-s.pe;if(r>=0&&r<20000)nq.rtt=nq.rtt?nq.rtt*.8+r*.2:r;}}
   if(s.r!==V.run){V.run=s.r;L.ups=[];L.pk=0;L.atkCd=L.dashCd=0;L.skCd=[0,0];V.floor=-1;hideOv('over');}
   if(s.f!==V.floor||s.sd!==V.seed||(!!s.tw)!==V.town){
     V.floor=s.f;V.seed=s.sd;V.town=!!s.tw;M=V.town?genTown(s.sd):genMap(s.sd,s.f);mapImg=renderMap(M);
@@ -1933,21 +1936,32 @@ function openGear(){
 /* ================= 通信 ================= */
 const net={room:null,user:null,nr:null,code:null,myPeer:null,gi:null,gups:[],gpk:0,grq:null,hostPeer:null,sendT:0,peersOff:null,ready:false};
 const CODE_CH='abcdefghjkmnpqrstuvwxyz23456789';
+// 通信の状態（1秒あたりに届いた回数と、往復の遅れ）
+const nq={n:0,rate:0,rtt:0,t:0,sq:0,lastSq:-1,txt:''};
+function netQuality(dt){
+  nq.t+=dt;if(nq.t<1)return;nq.rate=nq.n/nq.t;nq.n=0;nq.t=0;
+  let t='';
+  if(mode==='guest'){t=nq.rate<1?'通信: 届いていません':nq.rate<6?'通信: 途切れがち':nq.rtt>600?'通信: 遅い（遅れ '+(nq.rtt/1000).toFixed(1)+'秒）':nq.rtt>250?'通信: やや遅い（遅れ '+(nq.rtt/1000).toFixed(1)+'秒）':'通信: 良好';}
+  else if(mode==='host'&&S&&S.players[1].on){t=nq.rate<1?'通信: 相棒から届いていません':nq.rate<6?'通信: 途切れがち':'通信: 良好';}
+  if(t!==nq.txt){nq.txt=t;const e=$('#netq');e.textContent=t;e.className='purse'+(t.includes('良好')?'':' bad');}
+}
 // claude.ai の外では PeerJS（WebRTC）で2人のブラウザを直接つなぐ。room と同じ呼び出し方に合わせてある
 function makeP2P(){
   return{peers:()=>[],onPeers:()=>()=>{},presence:()=>Promise.resolve(),join:name=>Promise.resolve(p2pRoom(name))};
 }
 function p2pRoom(name){
-  let peer=null,myId=null,ready=null,closed=false,lastSend=0;const mine={};
+  let peer=null,myId=null,ready=null,closed=false,lastSend=0,seq=0;const mine={};
   const conns=new Map(),hs=new Set();
   const snap=()=>{const a=[];if(myId)a.push({peer:myId,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:mine});
     for(const [id,c] of conns)if(c.presence)a.push({peer:id,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:c.presence});return a;};
   let queued=false;
   const fire=()=>{if(queued)return;queued=true;setTimeout(()=>{queued=false;if(closed)return;const p=snap();for(const h of [...hs]){try{h({peers:p,joined:[],left:[],updated:[]});}catch(e){console.error(e);}}},0);};
-  const sendAll=()=>{lastSend=performance.now();for(const c of conns.values())if(c.conn.open){try{c.conn.send(mine);}catch(e){}}};
-  const wire=conn=>{const rec={conn,presence:null,t:performance.now()};
-    conn.on('open',()=>{conns.set(conn.peer,rec);try{conn.send(mine);}catch(e){}});
-    conn.on('data',d=>{if(d&&typeof d==='object'){rec.presence=d;rec.t=performance.now();if(!conns.has(conn.peer))conns.set(conn.peer,rec);fire();}});
+  const sendAll=()=>{lastSend=performance.now();const m={q:++seq,p:mine};for(const c of conns.values())if(c.conn.open){try{c.conn.send(m);}catch(e){}}};
+  const wire=conn=>{const rec={conn,presence:null,t:performance.now(),q:0};
+    conn.on('open',()=>{conns.set(conn.peer,rec);try{conn.send({q:++seq,p:mine});}catch(e){}});
+    conn.on('data',d=>{if(!d||typeof d!=='object'||!d.p||typeof d.p!=='object')return;rec.t=performance.now();
+      if(d.q<=rec.q)return;                                   // 追い越された古いデータは使わない
+      rec.q=d.q;rec.presence=d.p;if(!conns.has(conn.peer))conns.set(conn.peer,rec);fire();});
     const drop=()=>{if(conns.get(conn.peer)===rec){conns.delete(conn.peer);fire();}};
     conn.on('close',drop);conn.on('error',drop);};
   // 相手が黙ったら切断とみなす。こちらも定期的に生存を知らせる
@@ -1962,7 +1976,7 @@ function p2pRoom(name){
       peer.on('disconnected',()=>{try{if(!closed)peer.reconnect();}catch(e){}});
       peer.on('open',id=>{myId=id;
         if(role==='host'){peer.on('connection',wire);done=true;res();fire();}
-        else{const c=peer.connect(hostId,{reliable:true,serialization:'json'});wire(c);c.on('open',()=>{if(!done){done=true;res();}fire();});}});
+        else{const c=peer.connect(hostId,{reliable:false,serialization:'json'});wire(c);c.on('open',()=>{if(!done){done=true;res();}fire();});}});
       setTimeout(()=>fail(new Error('timeout')),15000);});
     return ready;};
   return{name,
@@ -2015,7 +2029,7 @@ async function hostRoom(){
 }
 function parseGuestInput(pr){
   const i=pr.i;if(!i||typeof i!=='object')return null;
-  return{x:+i.x||0,y:+i.y||0,fx:+i.fx||0,fy:+i.fy||100,a:+i.a||0,k1:+i.k1||0,k2:+i.k2||0,d:i.d?1:0,m:i.m?1:0,f:i.f|0,r:i.r|0};
+  return{x:+i.x||0,y:+i.y||0,fx:+i.fx||0,fy:+i.fy||100,a:+i.a||0,k1:+i.k1||0,k2:+i.k2||0,d:i.d?1:0,m:i.m?1:0,f:i.f|0,r:i.r|0,pt:+i.pt||0};
 }
 function onHostPeers(ch){
   net.myPeer=findSelf(net.nr);
@@ -2025,7 +2039,7 @@ function onHostPeers(ch){
   if(!g&&guests.length)g=guests[0];
   if(g){
     const pr=g.presence;
-    net.gi=parseGuestInput(pr);
+    {const old=net.gi;net.gi=parseGuestInput(pr);if(net.gi&&(!old||old.pt!==net.gi.pt))nq.n++;}
     net.gups=Array.isArray(pr.ups)?pr.ups:[];net.gpk=pr.pk|0;
     net.grq=pr.rq&&typeof pr.rq==='object'?{n:pr.rq.n|0,k:pr.rq.k|0,a:pr.rq.a|0,b:pr.rq.b|0}:null;net.gsv=pr.sv;
     if(g.peer!==prevPeer){
@@ -2072,7 +2086,7 @@ function onGuestPeers(ch){
 }
 function guestInputPayload(){
   if(!L)return{};
-  return{x:Math.round(L.x),y:Math.round(L.y),fx:Math.round(L.fx*100),fy:Math.round(L.fy*100),a:L.atkSeq||0,k1:L.kc[0],k2:L.kc[1],d:L.dashT>0?1:0,m:L.moving?1:0,f:V?V.floor:0,r:V?V.run:0};
+  return{x:Math.round(L.x),y:Math.round(L.y),fx:Math.round(L.fx*100),fy:Math.round(L.fy*100),a:L.atkSeq||0,k1:L.kc[0],k2:L.kc[1],d:L.dashT>0?1:0,m:L.moving?1:0,f:V?V.floor:0,r:V?V.run:0,pt:Math.round(performance.now())};
 }
 function netTick(dt){
   if(!net.nr)return;
@@ -2220,7 +2234,7 @@ function frame(now){
   input.dash=false;input.sk[0]=false;input.sk[1]=false;input.pick=false;
   netTick(dt);
   render(dt);
-  updateHud();updateCooldowns();updateOverlays();updateLoot();updateTown();saveTick(dt);
+  updateHud();updateCooldowns();updateOverlays();updateLoot();updateTown();saveTick(dt);netQuality(dt);
   requestAnimationFrame(frame);
 }
 M=genMap(20241,1);mapImg=renderMap(M);

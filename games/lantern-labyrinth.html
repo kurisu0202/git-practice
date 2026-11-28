@@ -132,6 +132,28 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lamp);outline-o
 .mystats b{font-weight:400;color:var(--lamp)}
 #toast{position:absolute;left:50%;top:36%;transform:translateX(-50%);padding:8px 14px;background:#000000aa;border:1px solid #ffc86166;color:var(--lamp);font-size:14px;white-space:nowrap;pointer-events:none;transition:opacity .3s}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+.rot{display:none;color:var(--lamp)}
+@media (orientation:portrait){.rot{display:block}}
+/* スマホ横向き: パネルは左に寄せ、メニューは横長に */
+@media (orientation:landscape) and (max-height:560px){
+  #loot,#npc{left:max(12px,env(safe-area-inset-left,0px));transform:none;top:calc(84px + env(safe-area-inset-top,0px));width:min(310px,44%);max-height:calc(100% - 92px);min-height:0;overflow-y:auto;touch-action:pan-y}
+  #loot{background:#0b0910cc;border:1px solid var(--line);padding:8px;box-sizing:border-box;pointer-events:none;overflow:hidden}
+  #loot .btn{pointer-events:auto}
+  .ov{gap:10px;padding-block:12px}
+  .ov h1{font-size:44px}
+  .ov h2{font-size:22px}
+  #mainMenu{grid-template-columns:repeat(3,1fr);width:min(640px,100%)}
+  .cards{grid-template-columns:repeat(3,1fr);width:min(720px,100%)}
+  #gearSlots{grid-template-columns:auto 1fr;align-items:center;width:min(720px,100%)}
+  #gearSlots .slotlbl{margin:0;white-space:nowrap}
+  #overGear{grid-template-columns:1fr 1fr;width:min(720px,100%)}
+  .resolist{grid-template-columns:1fr 1fr;width:min(720px,100%)}
+  .mystats{grid-template-columns:repeat(3,minmax(0,1fr));width:min(720px,100%)}
+  .note{font-size:11px;line-height:1.6;max-width:60em}
+  #toast{top:20%}
+  #pad{top:0;width:48%}
+  #bGear{padding:5px 10px}
+}
 </style>
 
 <div id="app">
@@ -186,6 +208,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lamp);outline-o
       <button class="btn" id="bHostBack">部屋を閉じる</button>
       <p class="note">相棒は「部屋に入る」から一覧で選ぶか、合言葉を入れて参加できます。先に始めても、途中から合流できます。</p>
     </div>
+    <p class="note rot">スマホは横向きにすると遊びやすくなります。</p>
     <p class="note" id="netNote">読み込み中…</p>
     <p class="note">敵や宝箱から武器・防具・装飾品・技の書が落ちます。名前に色がついた装備ほど良い品です。同じ属性（炎・氷・雷・毒・血）を2つ、4つとそろえると、さらに強くなります。<br>光る輪をまとった敵は手ごわい代わりに、良い装備を落としやすい。敵を全滅させると階段が開き、ふたりとも乗ると次の階へ。<br>拠点の村では、金貨で装備や技を買い、灯の欠片でずっと残る強化ができます。番人を倒すたびに村へ戻れます。</p>
     <p class="keys">キーボード: WASD/矢印で移動・J 攻撃・K ダッシュ・L 技1・O 技2・E 拾う・I 装備</p>
@@ -1391,7 +1414,7 @@ function resize(){
   const r=cv.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2.5);
   cv.width=Math.max(1,Math.round(r.width*dpr));cv.height=Math.max(1,Math.round(r.height*dpr));
   const short=Math.min(r.width,r.height);
-  zoom=Math.max(1,short/150)*dpr;VW=cv.width/zoom;VH=cv.height/zoom;
+  zoom=Math.max(1,short/(r.width>r.height&&r.height<560?178:150))*dpr;VW=cv.width/zoom;VH=cv.height/zoom;
   lightC.width=Math.ceil(VW/2);lightC.height=Math.ceil(VH/2);
 }
 new ResizeObserver(resize).observe(cv);resize();
@@ -2032,6 +2055,7 @@ function startPlayUI(){
   $('#title').hidden=true;$('#hud').hidden=false;$('#pad').hidden=false;$('#ctl').hidden=false;$('#padhint').hidden=false;
   $('#bar1').hidden=mode==='solo';
   try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}
+  try{const o=screen.orientation;if(o&&o.lock)o.lock('landscape').catch(()=>{});}catch(e){}
   upShownFor=-1;overShownFor=-1;hudCache='';skBtnCache='';
 }
 function toTitle(){

@@ -9,6 +9,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 GAMES = [
     ("lantern-labyrinth.html", "", "ふたりで潜る、灯りのダンジョン。スマホで遊べる協力ローグライクアクション。"),
     ("aether-front.html", "aether-front", "装備を組み、地形を読み、チームで勝つ。最大6人の市街戦。"),
+    ("seventh-night.html", "seventh-night", "昼に集め、建て、備える。大群の夜を仲間と生き延びるサバイバル。"),
 ]
 HEAD = """<!doctype html>
 <html lang="ja">

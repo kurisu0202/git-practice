@@ -1112,6 +1112,7 @@ function hostUpdate(dt){
   const g=S.players[1];
   if(g.on){
     g.inv-=dt;if(g.slashT>0)g.slashT-=dt;
+    if(mode==='host'&&performance.now()-(net.giT||0)>2500){g.inv=Math.max(g.inv,.5);g.moving=false;}   // 通信が途切れている相棒は無敵にして待つ
     const gi=net.gi;
     if(gi&&gi.r===S.run){
       if(gi.f===S.floor&&!g.down&&S.phase==='p'){g.x=gi.x;g.y=gi.y;}
@@ -1958,8 +1959,8 @@ const nq={n:0,rate:0,rtt:0,t:0,sq:0,lastSq:-1,txt:''};
 function netQuality(dt){
   nq.t+=dt;if(nq.t<1)return;nq.rate=nq.n/nq.t;nq.n=0;nq.t=0;
   let t='';
-  if(mode==='guest'){t=nq.rate<1?'通信: 届いていません':nq.rate<6?'通信: 途切れがち':nq.rtt>600?'通信: 遅い（遅れ '+(nq.rtt/1000).toFixed(1)+'秒）':nq.rtt>250?'通信: やや遅い（遅れ '+(nq.rtt/1000).toFixed(1)+'秒）':'通信: 良好';}
-  else if(mode==='host'&&S&&S.players[1].on){t=nq.rate<1?'通信: 相棒から届いていません':nq.rate<6?'通信: 途切れがち':'通信: 良好';}
+  if(mode==='guest'){t=nq.rate<1?'通信が途切れました。つなぎ直しています…':nq.rate<6?'通信: 途切れがち':nq.rtt>600?'通信: 遅い（遅れ '+(nq.rtt/1000).toFixed(1)+'秒）':nq.rtt>250?'通信: やや遅い（遅れ '+(nq.rtt/1000).toFixed(1)+'秒）':'通信: 良好';}
+  else if(mode==='host'&&S&&S.players[1].on){t=nq.rate<1?'相棒の通信が途切れています。戻るのを待っています…':nq.rate<6?'通信: 途切れがち':'通信: 良好';}
   if(t!==nq.txt){nq.txt=t;const e=$('#netq');e.textContent=t;e.className='purse'+(t.includes('良好')?'':' bad');}
 }
 // claude.ai の外では PeerJS（WebRTC）で2人のブラウザを直接つなぐ。room と同じ呼び出し方に合わせてある
@@ -1967,33 +1968,41 @@ function makeP2P(){
   return{peers:()=>[],onPeers:()=>()=>{},presence:()=>Promise.resolve(),join:name=>Promise.resolve(p2pRoom(name))};
 }
 function p2pRoom(name){
-  let peer=null,myId=null,ready=null,closed=false,lastSend=0,seq=0;const mine={};
+  const GRACE=60000;                       // これだけ黙っても「抜けた」とは扱わない
+  const hostId='lantern-labyrinth-'+name;
+  let peer=null,myId=null,ready=null,closed=false,lastSend=0,seq=0,role=null,lastTry=0;const mine={};
   const conns=new Map(),hs=new Set();
   const snap=()=>{const a=[];if(myId)a.push({peer:myId,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:mine});
     for(const [id,c] of conns)if(c.presence)a.push({peer:id,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:c.presence});return a;};
   let queued=false;
   const fire=()=>{if(queued)return;queued=true;setTimeout(()=>{queued=false;if(closed)return;const p=snap();for(const h of [...hs]){try{h({peers:p,joined:[],left:[],updated:[]});}catch(e){console.error(e);}}},0);};
-  const sendAll=()=>{lastSend=performance.now();const m={q:++seq,p:mine};for(const c of conns.values())if(c.conn.open){try{c.conn.send(m);}catch(e){}}};
-  const wire=conn=>{const rec={conn,presence:null,t:performance.now(),q:0};
-    conn.on('open',()=>{conns.set(conn.peer,rec);try{conn.send({q:++seq,p:mine});}catch(e){}});
+  const sendAll=()=>{lastSend=performance.now();const m={q:++seq,p:mine};for(const c of conns.values())if(c.conn.open&&!c.dead){try{c.conn.send(m);}catch(e){}}};
+  const wire=conn=>{const rec={conn,presence:null,t:performance.now(),q:0,dead:false};
+    conn.on('open',()=>{const old=conns.get(conn.peer);if(old&&old!==rec){rec.presence=old.presence;try{old.conn.close();}catch(e){}}   // つなぎ直し: 前の状態を引き継ぐ
+      rec.t=performance.now();conns.set(conn.peer,rec);try{conn.send({q:++seq,p:mine});}catch(e){}fire();});
     conn.on('data',d=>{if(!d||typeof d!=='object'||!d.p||typeof d.p!=='object')return;rec.t=performance.now();
-      if(d.q<=rec.q)return;                                   // 追い越された古いデータは使わない
-      rec.q=d.q;rec.presence=d.p;if(!conns.has(conn.peer))conns.set(conn.peer,rec);fire();});
-    const drop=()=>{if(conns.get(conn.peer)===rec){conns.delete(conn.peer);fire();}};
-    conn.on('close',drop);conn.on('error',drop);};
-  // 相手が黙ったら切断とみなす。こちらも定期的に生存を知らせる
-  const iv=setInterval(()=>{const now=performance.now();
-    for(const [id,c] of conns)if(now-c.t>7000){try{c.conn.close();}catch(e){}conns.delete(id);fire();}
-    if(now-lastSend>1500)sendAll();},1000);
-  const start=role=>{ready=new Promise((res,rej)=>{
-      const hostId='lantern-labyrinth-'+name;let done=false;
+      if(d.q<=rec.q)return;
+      rec.q=d.q;rec.presence=d.p;if(conns.get(conn.peer)!==rec&&!rec.dead)conns.set(conn.peer,rec);fire();});
+    const drop=()=>{rec.dead=true;};       // すぐには消さない。猶予のあいだは残して、つなぎ直しを待つ
+    conn.on('close',drop);conn.on('error',drop);return rec;};
+  const tryConnect=()=>{lastTry=performance.now();try{if(peer.disconnected&&!peer.destroyed)peer.reconnect();wire(peer.connect(hostId,{reliable:false,serialization:'json'}));}catch(e){}};
+  const tick=()=>{if(closed)return;const now=performance.now();
+    for(const [id,c] of conns)if(now-c.t>GRACE){try{c.conn.close();}catch(e){}conns.delete(id);fire();}
+    if(role==='guest'&&myId){const c=conns.get(hostId);
+      if((!c||c.dead||!c.conn.open||now-c.t>10000)&&now-lastTry>2500)tryConnect();}
+    if(role==='host'&&peer&&peer.disconnected&&!peer.destroyed&&now-lastTry>2500){lastTry=now;try{peer.reconnect();}catch(e){}}
+    if(now-lastSend>1500)sendAll();};
+  const iv=setInterval(tick,1000);
+  const onVis=()=>{if(!document.hidden)tick();};
+  document.addEventListener('visibilitychange',onVis);
+  const start=r=>{role=r;ready=new Promise((res,rej)=>{
+      let done=false;
       const fail=e=>{if(!done){done=true;rej(e);}};
       try{peer=role==='host'?new Peer(hostId):new Peer();}catch(e){fail(e);return;}
       peer.on('error',fail);
-      peer.on('disconnected',()=>{try{if(!closed)peer.reconnect();}catch(e){}});
       peer.on('open',id=>{myId=id;
         if(role==='host'){peer.on('connection',wire);done=true;res();fire();}
-        else{const c=peer.connect(hostId,{reliable:false,serialization:'json'});wire(c);c.on('open',()=>{if(!done){done=true;res();}fire();});}});
+        else{lastTry=performance.now();const c=peer.connect(hostId,{reliable:false,serialization:'json'});wire(c);c.on('open',()=>{if(!done){done=true;res();}});}});
       setTimeout(()=>fail(new Error('timeout')),15000);});
     return ready;};
   return{name,
@@ -2002,7 +2011,7 @@ function p2pRoom(name){
       sendAll();return ready;},
     peers:snap,
     onPeers(h){hs.add(h);fire();return()=>hs.delete(h);},
-    leave(){closed=true;clearInterval(iv);hs.clear();try{if(peer)peer.destroy();}catch(e){}return Promise.resolve();}};
+    leave(){closed=true;clearInterval(iv);document.removeEventListener('visibilitychange',onVis);hs.clear();try{if(peer)peer.destroy();}catch(e){}return Promise.resolve();}};
 }
 async function initNet(){
   try{net.room=window.claude&&window.claude.use?await window.claude.use('room'):null;}catch(e){net.room=null;}
@@ -2056,7 +2065,7 @@ function onHostPeers(ch){
   if(!g&&guests.length)g=guests[0];
   if(g){
     const pr=g.presence;
-    {const old=net.gi;net.gi=parseGuestInput(pr);if(net.gi&&(!old||old.pt!==net.gi.pt))nq.n++;}
+    {const old=net.gi;net.gi=parseGuestInput(pr);if(net.gi&&(!old||old.pt!==net.gi.pt)){nq.n++;net.giT=performance.now();}}
     net.gups=Array.isArray(pr.ups)?pr.ups:[];net.gpk=pr.pk|0;
     net.grq=pr.rq&&typeof pr.rq==='object'?{n:pr.rq.n|0,k:pr.rq.k|0,a:pr.rq.a|0,b:pr.rq.b|0}:null;net.gsv=pr.sv;
     if(g.peer!==prevPeer){
@@ -2097,7 +2106,7 @@ async function joinRoom(code){
 function onGuestPeers(ch){
   net.myPeer=findSelf(net.nr);
   const h=ch.peers.find(p=>!p.sameTab&&p.presence&&p.presence.role==='host');
-  if(!h){if(mode==='guest'){toast('ホストが部屋を閉じました');setTimeout(()=>{if(mode==='guest'&&!(net.nr&&net.nr.peers().some(p=>p.presence&&p.presence.role==='host')))toTitle();},2500);}return;}
+  if(!h){if(mode==='guest'){toast('ホストとの接続が切れました');setTimeout(()=>{if(mode==='guest'&&!(net.nr&&net.nr.peers().some(p=>p.presence&&p.presence.role==='host')))toTitle();},2500);}return;}
   net.hostPeer=h.peer;
   if(h.presence.s)applySnap(h.presence.s);
 }
@@ -2242,6 +2251,7 @@ function updateCooldowns(){
 }
 
 /* ================= メインループ ================= */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode!=='title'){try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}}});
 let last=performance.now();
 function frame(now){
   const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;time+=dt;

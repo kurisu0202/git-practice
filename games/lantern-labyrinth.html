@@ -206,7 +206,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lamp);outline-o
       <p class="status" id="hostStatus">相棒を待っています…</p>
       <button class="btn primary" id="bStart">冒険をはじめる</button>
       <button class="btn" id="bHostBack">部屋を閉じる</button>
-      <p class="note">相棒は「部屋に入る」から一覧で選ぶか、合言葉を入れて参加できます。先に始めても、途中から合流できます。</p>
+      <p class="note">相棒は「部屋に入る」から、この合言葉を入れて参加できます。先に始めても、途中から合流できます。</p>
     </div>
     <p class="note rot">スマホは横向きにすると遊びやすくなります。</p>
     <p class="note" id="netNote">読み込み中…</p>
@@ -1933,8 +1933,49 @@ function openGear(){
 /* ================= 通信 ================= */
 const net={room:null,user:null,nr:null,code:null,myPeer:null,gi:null,gups:[],gpk:0,grq:null,hostPeer:null,sendT:0,peersOff:null,ready:false};
 const CODE_CH='abcdefghjkmnpqrstuvwxyz23456789';
+// claude.ai の外では PeerJS（WebRTC）で2人のブラウザを直接つなぐ。room と同じ呼び出し方に合わせてある
+function makeP2P(){
+  return{peers:()=>[],onPeers:()=>()=>{},presence:()=>Promise.resolve(),join:name=>Promise.resolve(p2pRoom(name))};
+}
+function p2pRoom(name){
+  let peer=null,myId=null,ready=null,closed=false,lastSend=0;const mine={};
+  const conns=new Map(),hs=new Set();
+  const snap=()=>{const a=[];if(myId)a.push({peer:myId,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:mine});
+    for(const [id,c] of conns)if(c.presence)a.push({peer:id,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:c.presence});return a;};
+  let queued=false;
+  const fire=()=>{if(queued)return;queued=true;setTimeout(()=>{queued=false;if(closed)return;const p=snap();for(const h of [...hs]){try{h({peers:p,joined:[],left:[],updated:[]});}catch(e){console.error(e);}}},0);};
+  const sendAll=()=>{lastSend=performance.now();for(const c of conns.values())if(c.conn.open){try{c.conn.send(mine);}catch(e){}}};
+  const wire=conn=>{const rec={conn,presence:null,t:performance.now()};
+    conn.on('open',()=>{conns.set(conn.peer,rec);try{conn.send(mine);}catch(e){}});
+    conn.on('data',d=>{if(d&&typeof d==='object'){rec.presence=d;rec.t=performance.now();if(!conns.has(conn.peer))conns.set(conn.peer,rec);fire();}});
+    const drop=()=>{if(conns.get(conn.peer)===rec){conns.delete(conn.peer);fire();}};
+    conn.on('close',drop);conn.on('error',drop);};
+  // 相手が黙ったら切断とみなす。こちらも定期的に生存を知らせる
+  const iv=setInterval(()=>{const now=performance.now();
+    for(const [id,c] of conns)if(now-c.t>7000){try{c.conn.close();}catch(e){}conns.delete(id);fire();}
+    if(now-lastSend>1500)sendAll();},1000);
+  const start=role=>{ready=new Promise((res,rej)=>{
+      const hostId='lantern-labyrinth-'+name;let done=false;
+      const fail=e=>{if(!done){done=true;rej(e);}};
+      try{peer=role==='host'?new Peer(hostId):new Peer();}catch(e){fail(e);return;}
+      peer.on('error',fail);
+      peer.on('disconnected',()=>{try{if(!closed)peer.reconnect();}catch(e){}});
+      peer.on('open',id=>{myId=id;
+        if(role==='host'){peer.on('connection',wire);done=true;res();fire();}
+        else{const c=peer.connect(hostId,{reliable:true,serialization:'json'});wire(c);c.on('open',()=>{if(!done){done=true;res();}fire();});}});
+      setTimeout(()=>fail(new Error('timeout')),15000);});
+    return ready;};
+  return{name,
+    presence(patch){for(const k in patch){if(patch[k]===null)delete mine[k];else mine[k]=patch[k];}
+      if(!ready){if(!patch.role)return Promise.resolve();return start(patch.role);}
+      sendAll();return ready;},
+    peers:snap,
+    onPeers(h){hs.add(h);fire();return()=>hs.delete(h);},
+    leave(){closed=true;clearInterval(iv);hs.clear();try{if(peer)peer.destroy();}catch(e){}return Promise.resolve();}};
+}
 async function initNet(){
   try{net.room=window.claude&&window.claude.use?await window.claude.use('room'):null;}catch(e){net.room=null;}
+  if(!net.room&&typeof window.Peer==='function'){net.room=makeP2P();net.p2p=true;}
   try{net.user=window.claude&&window.claude.use?await window.claude.use('user'):null;}catch(e){net.user=null;}
   $('#bHost').disabled=true;$('#bJoin').disabled=true;
   await loadSave();
@@ -1949,6 +1990,7 @@ function lobbyHosts(){
 }
 async function renderRoomList(){
   const box=$('#rooms');if($('#joinPanel').hidden)return;
+  if(net.p2p){box.replaceChildren(el('div','empty','部屋をつくった相手から、4文字の合言葉を聞いて入力してください'));return;}
   const hosts=lobbyHosts();
   if(!hosts.length){box.replaceChildren(el('div','empty','まだ開いている部屋はありません'));return;}
   let names={};
@@ -2014,12 +2056,12 @@ async function joinRoom(code){
     await new Promise(res=>{const t0=performance.now();
       const off=net.nr.onPeers(ch=>{net.myPeer=findSelf(net.nr);const h=ch.peers.find(p=>!p.sameTab&&p.presence&&p.presence.role==='host');
         if(h){found=true;off();res();}},()=>{});
-      const iv=setInterval(()=>{if(found||performance.now()-t0>5000){clearInterval(iv);try{off();}catch(e){}res();}},200);});
+      const iv=setInterval(()=>{if(found||performance.now()-t0>(net.p2p?12000:5000)){clearInterval(iv);try{off();}catch(e){}res();}},200);});
     if(!found){st.textContent='その合言葉の部屋が見つかりませんでした';st.className='status err';await leaveNet();return;}
     net.peersOff=net.nr.onPeers(onGuestPeers,()=>{});
     mode='guest';startPlayUI();
     toast('部屋に入りました');
-  }catch(e){st.textContent='部屋に入れませんでした。少し待ってからもう一度試してください。';st.className='status err';}
+  }catch(e){st.textContent=net.p2p?'その合言葉の部屋につながりませんでした。合言葉と、相手が部屋を開いたままかを確かめてください。':'部屋に入れませんでした。少し待ってからもう一度試してください。';st.className='status err';await leaveNet();}
 }
 function onGuestPeers(ch){
   net.myPeer=findSelf(net.nr);

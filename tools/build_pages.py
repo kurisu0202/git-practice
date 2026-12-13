@@ -44,3 +44,5 @@ for name, sub, desc in GAMES:
     (out / "index.html").write_text(HEAD.format(desc=desc, title=title, net="" if name in NO_NET else NET) + src + "\n</body>\n</html>\n", encoding="utf-8")
     print("wrote", out / "index.html")
 shutil.copyfile(root / "games" / "thumb.png", root / "docs" / "thumb.png")
+# ぽんぽんたっちの音（フリー音源。出どころは games/ponpon-snd/CREDITS.md）
+shutil.copytree(root / "games" / "ponpon-snd", root / "docs" / "ponpon" / "snd", dirs_exist_ok=True)

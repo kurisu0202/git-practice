@@ -129,13 +129,13 @@ function go(name){scene=name;enterT=time;P.length=0;if(SC[name].enter)SC[name].e
 
 /* ---------- しゃぼんだま ---------- */
 {const B=[];let spawnT=0;
-  const add=(x,y,r)=>{if(B.length<16)B.push({x,y,r,vy:-rnd(6,13)*U,ph:Math.random()*6,hue:Math.random()*360,born:time});};
+  const add=(x,y,r)=>{if(B.length<32)B.push({x,y,r,vy:-rnd(6,13)*U,ph:Math.random()*6,hue:Math.random()*360,born:time});};
   SC.bubble={label:'しゃぼんだま',col:'#7fd4ff',
-    enter(){B.length=0;for(let i=0;i<6;i++)add(rnd(.1,.9)*W,rnd(.3,1)*H,rnd(8,14)*U);},
+    enter(){B.length=0;for(let i=0;i<12;i++)add(rnd(.1,.9)*W,rnd(.3,1)*H,rnd(8,14)*U);},
     down(x,y){let best=null,bd=1e9;for(const b of B){const d=Math.hypot(b.x-x,b.y-y)-Math.max(b.r,10*U)*1.15;if(d<0&&d<bd){bd=d;best=b;}}
       if(best){B.splice(B.indexOf(best),1);sPop(best.r/U);burst(best.x,best.y,10,'#ffffff',55*U,.5,'dot',.9);burst(best.x,best.y,6,RAINBOW,45*U,.9,'star',1.3);ripple(best.x,best.y);if(Math.random()<.25)sChime();}
       else{for(let i=0;i<3;i++)add(x+rnd(-5,5)*U,y+rnd(-5,5)*U,rnd(5,8)*U);tone(500,.12,'sine',.15,0,800);ripple(x,y);}},
-    update(dt){spawnT-=dt;if(spawnT<=0){spawnT=rnd(.5,1.1);add(rnd(.08,.92)*W,H+15*U,rnd(8,15)*U);}
+    update(dt){spawnT-=dt;if(spawnT<=0){spawnT=rnd(.25,.55);add(rnd(.08,.92)*W,H+15*U,rnd(8,15)*U);}
       for(let i=B.length-1;i>=0;i--){const b=B[i];b.y+=b.vy*dt;b.x+=Math.sin(time*1.3+b.ph)*5*U*dt;if(b.y<-b.r*2)B.splice(i,1);}},
     draw(){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#6ec6ff');g.addColorStop(1,'#d8f3ff');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
       ctx.fillStyle='#fff';for(let i=0;i<4;i++){const cx=((i*.31+time*.012*(1+i%2))%1.3-.15)*W,cy=(.12+i*.09)*H;for(const [dx,r] of [[-7,5],[0,7],[7,5.5]]){circ(cx+dx*U,cy,r*U);ctx.fill();}}

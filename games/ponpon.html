@@ -368,12 +368,19 @@ function drawDrum(x,y,r,k){const ry=r*.38,hh=r*.75;ctx.lineJoin='round';ctx.line
   for(const d of [-1,1]){const x1=x+d*r*1.05,y1=y-r*(1-k*.45),x2=x+d*r*.32,y2=y-r*(.32-k*.3);ctx.strokeStyle='#c98a4a';ctx.lineWidth=r*.09;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.fillStyle='#ff6fb5';circ(x2,y2,r*.11);ctx.fill();}}
 {const C=261.63,D=293.66,E=329.63,F=349.23,G=392,A=440;
   const SONGS=[['きらきらぼし',[C,C,G,G,A,A,G,0,F,F,E,E,D,D,C,0,G,G,F,F,E,E,D,0,G,G,F,F,E,E,D,0,C,C,G,G,A,A,G,0,F,F,E,E,D,D,C,0]],
-    ['かえるのうた',[C,D,E,F,E,D,C,0,E,F,G,A,G,F,E,0,C,0,C,0,C,0,C,0,C,D,E,F,E,D,C,0]]];
+    ['かえるのうた',[C,D,E,F,E,D,C,0,E,F,G,A,G,F,E,0,C,0,C,0,C,0,C,0,C,D,E,F,E,D,C,0]],
+    ['めりーさんのひつじ',[E,D,C,D,E,E,E,0,D,D,D,0,E,G,G,0,E,D,C,D,E,E,E,E,D,D,E,D,C,0]],
+    ['ちょうちょう',[G,E,E,0,F,D,D,0,C,D,E,F,G,G,G,0,G,E,E,0,F,D,D,0,C,E,G,G,E,E,E,0,D,D,D,D,D,E,F,0,E,E,E,E,E,F,G,0,G,E,E,0,F,D,D,0,C,E,G,G,E,E,E,0]],
+    ['ぶんぶんぶん',[G,F,E,0,D,E,F,D,C,0,E,F,G,E,D,E,F,D,E,F,G,E,D,E,F,D,G,F,E,0,D,E,F,D,C,0]],
+    ['ろんどんばし',[G,A,G,F,E,F,G,0,D,E,F,0,E,F,G,0,G,A,G,F,E,F,G,0,D,0,G,0,E,C,0]],
+    ['かっこう',[G,0,E,G,0,E,D,C,D,C,0,0,D,D,E,F,0,D,E,E,F,G,0,E,G,0,E,G,0,E,F,D,C,0]],
+    ['よろこびのうた',[E,E,F,G,G,F,E,D,C,C,D,E,E,D,D,0,E,E,F,G,G,F,E,D,C,C,D,E,D,C,C,0]],
+    ['じんぐるべる',[E,E,E,0,E,E,E,0,E,G,C,D,E,0,0,0,F,F,F,F,F,E,E,E,E,D,D,E,D,0,G,0,E,E,E,0,E,E,E,0,E,G,C,D,E,0,0,0,F,F,F,F,F,E,E,E,G,G,F,D,C,0]]];
   const NM=new Map([[C,'c5'],[D,'d5'],[E,'e5'],[F,'f5'],[G,'g5'],[A,'a5']]);
   const BEAT=.6,TR=2.8;let N=[],t=0,si=0,sq=0,happy=0,endT=0,an=0,good=0;
   const lay=()=>W>=H?{ly:H*.27,tx:W*.2,nr:Math.min(H*.1,W*.06),dx:W*.5,dy:H*.62,dr:Math.min(H*.22,W*.16)}:{ly:H*.24,tx:W*.22,nr:Math.min(W*.1,H*.06),dx:W*.5,dy:H*.56,dr:Math.min(W*.3,H*.17)};
   const start=i=>{si=i;t=-2.2;N=[];endT=0;SONGS[i][1].forEach((f,j)=>{if(f)N.push({bt:j*BEAT,f,hit:0,done:false,snd:false,a:(an+j)%ANIMALS.length});});an+=3;speak(SONGS[i][0]);};
-  SC.drum={label:'たいこ',col:'#8a6be0',get good(){return good;},
+  SC.drum={label:'たいこ',col:'#8a6be0',get good(){return good;},SONGS,start,
     enter(){good=0;start(Math.floor(Math.random()*SONGS.length));},
     down(x,y){const L=lay();sq=1;if(!sample('taiko',1)){tone(120,.28,'sine',.4,0,55);noise(.07,.3,900);}
       let best=null,bd=.42;for(const n of N){if(n.done)continue;const d=Math.abs(n.bt-t);if(d<bd){bd=d;best=n;}}
@@ -382,7 +389,7 @@ function drawDrum(x,y,r,k){const ry=r*.38,hh=r*.75;ctx.lineJoin='round';ctx.line
     update(dt){t+=dt;sq=Math.max(0,sq-dt*5);happy=Math.max(0,happy-dt*1.2);
       for(const n of N){if(n.hit)n.hit+=dt;if(!n.snd&&t>=n.bt){n.snd=true;sample(NM.get(n.f),.3)||tone(n.f*2,.45,'triangle',.08);}}
       if(!endT&&N.length&&t>N[N.length-1].bt+1.4){endT=.001;sChime();speak('じょうず！');burst(W/2,H*.45,30,RAINBOW,90*U,1.3,'star',1.6);happy=1;}
-      if(endT){endT+=dt;happy=Math.max(happy,.5);if(endT>3.2)start((si+1)%SONGS.length);}},
+      if(endT){endT+=dt;happy=Math.max(happy,.5);if(endT>3.2)start((si+1+Math.floor(Math.random()*(SONGS.length-1)))%SONGS.length);}},
     draw(){const L=lay();const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#5a48c8');g.addColorStop(1,'#b896f5');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
       ctx.fillStyle='rgba(255,255,255,.07)';for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(W*(.2+i*.3),0);ctx.lineTo(W*(.05+i*.3)+Math.sin(time*.6+i)*W*.04,H);ctx.lineTo(W*(.35+i*.3)+Math.sin(time*.6+i)*W*.04,H);ctx.closePath();ctx.fill();}
       const fw=Math.max(W/14,6*U);for(let i=0;i*fw<W;i++){ctx.fillStyle=RAINBOW[i%8];ctx.beginPath();ctx.moveTo(i*fw,0);ctx.lineTo(i*fw+fw,0);ctx.lineTo(i*fw+fw/2,fw*.75);ctx.closePath();ctx.fill();}
@@ -395,6 +402,7 @@ function drawDrum(x,y,r,k){const ry=r*.38,hh=r*.75;ctx.lineJoin='round';ctx.line
       const land=W>=H,ds=L.dr*.4;[[-1,(an+1)%ANIMALS.length],[1,(an+6)%ANIMALS.length]].forEach(([d,a],i)=>{const x=land?L.dx+d*L.dr*1.95:W*(.5+d*.26),y=land?L.dy+L.dr*.35:L.dy+L.dr*1.75;
         drawAnimal(ANIMALS[a],x,y-Math.abs(Math.sin(time*7+i))*happy*L.dr*.22,ds,happy,time+i);});
       drawDrum(L.dx,L.dy+sq*L.dr*.04,L.dr,sq);
+      if(t<.3&&!endT){ctx.globalAlpha=Math.min(1,(.3-t)*2);text(SONGS[si][0],W/2,H*.45,Math.min(W*.09,H*.14),'#fff','#4a3b2a');ctx.globalAlpha=1;}
       if(endT)text('じょうず！',W/2,H*.45,Math.min(W*.13,H*.2),'#ffd93b','#4a3b2a');}};}
 
 /* ---------- はじめの画面 ---------- */

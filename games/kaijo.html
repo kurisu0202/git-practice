@@ -1,0 +1,560 @@
+<title>つたえて解除班</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1+Code:wght@500;700&family=Shippori+Mincho:wght@500;800&display=swap">
+<style>
+/* 2つの世界: 作業役は暗い計器盤、指示役は紙の説明書。どちらも1画面で完結。ダーク固定（説明書は紙色） */
+:root{
+  color-scheme:dark;
+  --steel:#161a20; --plate:#232a33; --rim:#3a4552; --txt:#e8eef4; --dim:#8b98a8;
+  --go:#4be08a; --alarm:#ff4b3e; --amber:#ffb020;
+  --paper:#f1e8d2; --paper2:#e6dbc0; --inkp:#2a2418; --rule:#9a8c6a; --stamp:#b83a2a;
+  --wr:#e8483c; --wb:#3f8cff; --wy:#f2c230; --ww:#f0f0f0; --wk:#30343c; --wg:#3fc070;
+  --mono:"M PLUS 1 Code",ui-monospace,"Hiragino Sans","Noto Sans JP",monospace;
+  --serif:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho",serif;
+}
+[hidden]{display:none!important}
+html{height:100%;box-sizing:border-box}
+body{height:100%;margin:0;background:var(--steel);color:var(--txt);font-family:var(--mono);font-weight:500;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column;position:relative}
+button,input{font-family:inherit;font-weight:700;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+/* ---------- 上の帯: 残り時間とミス ---------- */
+#bar{flex:none;display:flex;align-items:center;gap:12px;padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));background:#0c0f13;border-bottom:2px solid var(--rim)}
+#timer{font-size:30px;font-weight:700;letter-spacing:.06em;color:var(--alarm);font-variant-numeric:tabular-nums;text-shadow:0 0 12px #ff4b3e88;min-width:3.6em}
+#timer.calm{color:var(--amber);text-shadow:0 0 12px #ffb02066}
+#strikes{display:flex;gap:5px}
+#strikes i{width:18px;height:18px;border:2px solid var(--rim);display:block;position:relative}
+#strikes i.on{border-color:var(--alarm);background:#ff4b3e33}
+#strikes i.on::before,#strikes i.on::after{content:"";position:absolute;left:1px;right:1px;top:6px;height:3px;background:var(--alarm);transform:rotate(45deg)}
+#strikes i.on::after{transform:rotate(-45deg)}
+#role{margin-left:auto;font-size:12px;color:var(--dim);text-align:right;line-height:1.4}
+#role b{display:block;font-size:14px;color:var(--txt)}
+#flip{padding:7px 10px;font-size:13px;background:var(--plate);border:2px solid var(--rim)}
+#netq{font-size:11px;color:var(--go)}#netq.bad{color:var(--alarm)}#netq:empty{display:none}
+
+/* ---------- 作業役: 装置 ---------- */
+#device{flex:1;min-height:0;overflow-y:auto;padding:12px max(12px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+  background:repeating-linear-gradient(0deg,#1a1f26 0 2px,#161a20 2px 4px);display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));align-content:start}
+#tag{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px}
+.tagp{background:#d8d2c0;color:#1a1a16;padding:4px 10px;font-weight:700;box-shadow:inset 0 0 0 2px #1a1a16}
+.batt{display:flex;gap:4px;align-items:center}
+.batt i{width:12px;height:22px;background:linear-gradient(#c8a020 0 30%,#30343c 30%);border:1px solid #000;display:block;border-radius:2px}
+.mod{background:var(--plate);border:2px solid #000;box-shadow:inset 0 0 0 2px var(--rim);padding:10px 12px 14px;display:grid;gap:10px;position:relative}
+.mod h3{margin:0;font-size:13px;font-weight:700;color:var(--dim);display:flex;justify-content:space-between;align-items:center;letter-spacing:.08em}
+.lamp{width:14px;height:14px;border-radius:50%;background:#30343c;border:2px solid #000}
+.mod.done .lamp{background:var(--go);box-shadow:0 0 10px var(--go)}
+.mod.done{opacity:.55}
+.mod.done *{pointer-events:none}
+.mod.bad{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+/* 線 */
+.wires{display:grid;gap:9px}
+.wire{height:22px;border:0;padding:0;background:none;display:flex;align-items:center;gap:6px}
+.wire .no{width:1.2em;font-size:12px;color:var(--dim)}
+.wire .ln{flex:1;height:9px;border-radius:5px;background:var(--c);box-shadow:inset 0 -3px 0 #0004,0 2px 0 #000}
+.wire.cut .ln{background:linear-gradient(90deg,var(--c) 0 42%,transparent 42% 58%,var(--c) 58%)}
+/* 記号 */
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.key{aspect-ratio:1.5;background:#d8d2c0;border:2px solid #000;box-shadow:0 4px 0 #000;display:grid;place-items:center;padding:4px}
+.key svg{width:44px;height:44px;stroke:#1a1a16;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.key.on{background:var(--go);transform:translateY(3px);box-shadow:0 1px 0 #000}
+/* 文字とスイッチ */
+.word{background:#0a140c;border:2px solid #000;color:var(--go);font-size:30px;text-align:center;padding:8px;letter-spacing:.1em;text-shadow:0 0 10px #4be08a88;font-weight:700}
+.sws{display:flex;gap:8px;justify-content:center}
+.sw{width:38px;height:64px;background:#0c0f13;border:2px solid #000;position:relative;padding:0}
+.sw::after{content:"";position:absolute;left:5px;right:5px;height:26px;background:#d8d2c0;border:2px solid #000;bottom:4px;transition:bottom .1s}
+.sw.up::after{bottom:28px;background:var(--amber)}
+.ok{padding:9px;font-size:14px;background:var(--amber);color:#1a1408;border:2px solid #000;box-shadow:0 4px 0 #000}
+.ok:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+/* 光る色 */
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.padb{aspect-ratio:1.6;border:2px solid #000;box-shadow:0 4px 0 #000;background:var(--c);opacity:.38;font-size:13px;color:#000}
+.padb.lit{opacity:1;box-shadow:0 4px 0 #000,0 0 18px var(--c)}
+.padb:active{transform:translateY(3px);box-shadow:0 1px 0 #000;opacity:1}
+.dots{display:flex;gap:5px;justify-content:center}.dots i{width:9px;height:9px;border-radius:50%;background:#30343c;display:block}.dots i.on{background:var(--go)}
+/* 大きなボタン */
+.bigwrap{display:flex;gap:12px;align-items:center;justify-content:center}
+.big{width:128px;height:128px;border-radius:50%;background:var(--c);border:4px solid #000;box-shadow:0 7px 0 #000,inset 0 -8px 0 #0003;font-size:20px;color:var(--fc,#000);touch-action:none}
+.big.held{transform:translateY(5px);box-shadow:0 2px 0 #000,inset 0 -4px 0 #0003}
+.strip{width:22px;height:120px;background:#0c0f13;border:2px solid #000}
+.strip.on{background:var(--c);box-shadow:0 0 16px var(--c)}
+/* 迷路 */
+.maze{display:grid;grid-template-columns:repeat(6,1fr);gap:0;width:min(100%,216px);margin:0 auto;background:#0c0f13;border:2px solid #000;padding:6px}
+.cell{aspect-ratio:1;display:grid;place-items:center;position:relative}
+.cell::before{content:"";width:5px;height:5px;background:#3a4552;display:block}
+.cell.mk::after{content:"";position:absolute;inset:14%;border:3px solid var(--go);border-radius:50%}
+.cell.me::before{width:58%;height:58%;background:#fff}
+.cell.goal::before{width:0;height:0;background:none;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:16px solid var(--alarm)}
+.arrows{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,40px);gap:5px;justify-content:center}
+.arrows button{background:#d8d2c0;color:#1a1a16;border:2px solid #000;box-shadow:0 3px 0 #000;font-size:18px;padding:0}
+.arrows button:active{transform:translateY(2px);box-shadow:0 1px 0 #000}
+
+/* ---------- 指示役: 説明書 ---------- */
+#manual{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--paper);color:var(--inkp);font-family:var(--serif);-webkit-user-select:text;user-select:text}
+#tabs{flex:none;display:flex;gap:2px;overflow-x:auto;background:#cfc3a4;padding:6px max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+#tabs button{flex:none;padding:8px 12px;font-family:var(--serif);font-weight:800;font-size:14px;background:var(--paper2);color:#6a5e44;border:1px solid var(--rule);border-bottom:0;border-radius:6px 6px 0 0}
+#tabs button.sel{background:var(--paper);color:var(--inkp)}
+#page{flex:1;min-height:0;overflow-y:auto;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));line-height:1.9;font-size:15px}
+#page>div{max-width:40em;margin:0 auto}
+#page h2{font-size:22px;margin:0 0 4px;border-bottom:3px double var(--rule);padding-bottom:4px;text-wrap:balance}
+#page h4{font-size:15px;margin:14px 0 4px;color:var(--stamp)}
+#page p{margin:6px 0}
+#page ol{margin:6px 0;padding-left:1.6em}#page li{margin:6px 0}
+#page li b,#page p b{background:#f2c23066;padding:0 3px}
+.ask{border:2px solid var(--stamp);color:var(--stamp);padding:6px 10px;font-size:13px;margin:8px 0;font-family:var(--mono)}
+table{border-collapse:collapse;margin:8px 0;font-family:var(--mono);font-size:14px}
+td,th{border:1px solid var(--rule);padding:5px 8px;text-align:center}
+th{background:var(--paper2);font-weight:700}
+.tw{overflow-x:auto}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--c);border:1px solid #0006;vertical-align:-1px;margin-right:3px}
+.cols{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.col{flex:none;border:1px solid var(--rule);background:#fff8;padding:6px;display:grid;gap:4px;justify-items:center}
+.col b{font-family:var(--mono);font-size:12px}
+.col svg{width:34px;height:34px;stroke:var(--inkp);stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.swp{letter-spacing:.15em;font-size:16px}
+.mzs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.mz{display:grid;grid-template-columns:repeat(6,1fr);border:2px solid var(--inkp);width:150px}
+.mz i{aspect-ratio:1;display:block;box-sizing:border-box;border:0 solid var(--inkp);position:relative}
+.mz i.e{border-right-width:2px}.mz i.s{border-bottom-width:2px}
+.mz i.mk::after{content:"";position:absolute;inset:18%;border:2px solid #2a8a4a;border-radius:50%}
+
+/* ---------- タイトル・待合・結果 ---------- */
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;overflow-y:auto;text-align:center;z-index:5;
+  padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--steel)}
+.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
+.ov h1{margin:0;font-size:clamp(34px,9vw,56px);font-weight:700;letter-spacing:.04em;line-height:1.15;text-wrap:balance}
+.ov h1 span{color:var(--amber)}
+.ov h2{margin:0;font-size:26px;font-weight:700;text-wrap:balance}
+.ov h2.win{color:var(--go)}.ov h2.lose{color:var(--alarm)}
+.sub{margin:0;color:var(--dim);font-size:14px;max-width:34em;line-height:1.7}
+.btn{padding:12px 16px;font-size:16px;background:var(--plate);border:2px solid #000;box-shadow:inset 0 0 0 2px var(--rim),0 4px 0 #000}
+.btn.primary{background:var(--amber);color:#1a1408;box-shadow:0 4px 0 #000}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+.btn[disabled]{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.menu{display:grid;gap:10px;width:min(620px,100%);grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.field{font-size:18px;background:#000;border:2px solid var(--rim);padding:9px;text-align:center;min-width:0}
+#codeIn{letter-spacing:.2em;text-transform:lowercase;width:6.5em}#nameIn{width:9em}
+.chips{display:flex;border:2px solid #000;box-shadow:inset 0 0 0 1px var(--rim);flex-wrap:wrap;justify-content:center}
+.chip{font-size:13px;padding:8px 11px;border:0;background:var(--plate)}
+.chip.sel{background:var(--amber);color:#1a1408}
+.status{font-size:13px;color:var(--dim);min-height:1.4em;margin:0}.status.err{color:var(--alarm)}
+.code{font-size:34px;letter-spacing:.3em;color:var(--amber);padding-left:.3em;font-weight:700}
+.roles{display:grid;gap:8px;width:min(460px,100%)}
+.rolec{background:var(--plate);border:2px solid #000;box-shadow:inset 0 0 0 2px var(--rim);padding:10px 12px;text-align:left;display:grid;gap:2px}
+.rolec b{font-size:17px}.rolec small{color:var(--dim);font-size:12px;line-height:1.6}
+.rolec.me{box-shadow:inset 0 0 0 2px var(--amber)}
+#flash{position:absolute;inset:0;background:var(--alarm);opacity:0;pointer-events:none;z-index:4;transition:opacity .25s}
+#toast{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);padding:8px 16px;background:var(--amber);color:#1a1408;font-size:14px;white-space:nowrap;pointer-events:none;transition:opacity .3s;z-index:6;box-shadow:0 3px 0 #000}
+@media (prefers-reduced-motion:reduce){.mod.bad{animation:none}#flash,#toast{transition:none}}
+</style>
+
+<div id="app">
+  <div id="bar" hidden>
+    <div id="timer">5:00</div>
+    <div id="strikes"><i></i><i></i><i></i></div>
+    <span id="netq"></span>
+    <div id="role"></div>
+    <button id="flip" hidden>説明書を見る</button>
+  </div>
+  <main id="device" hidden></main>
+  <main id="manual" hidden><nav id="tabs"></nav><div id="page"></div></main>
+
+  <section class="ov" id="title">
+    <h1>つたえて<span>解除班</span></h1>
+    <p class="sub">ひとりは装置を見る。ひとりは説明書を読む。<br>おたがいの画面は見えない。声で伝え合って、時間内に止めろ。</p>
+    <div class="row"><label class="sub" for="nameIn">名前</label><input class="field" id="nameIn" maxlength="8" autocomplete="off" spellcheck="false"></div>
+    <div class="menu">
+      <button class="btn primary" id="bHost" disabled>部屋をつくる</button>
+      <div class="row" style="flex-wrap:nowrap"><input class="field" id="codeIn" maxlength="4" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="合言葉" aria-label="合言葉"><button class="btn" id="bJoin" disabled>部屋に入る</button></div>
+      <button class="btn" id="bSolo" disabled>ひとりで練習</button>
+    </div>
+    <p class="status" id="titleStatus">読み込み中…</p>
+    <p class="sub">通話しながら、または同じ部屋で遊ぶゲームです。相手の画面をのぞくのは反則。<br>仕掛けも説明書の中身も毎回変わります。1回ごとに役を交代します。</p>
+  </section>
+
+  <section class="ov" id="lobby" hidden>
+    <h2>準備</h2>
+    <div class="row" id="codeRow"><span class="sub">合言葉（相手に伝える）</span><span class="code" id="lobbyCode"></span></div>
+    <div class="roles" id="roles"></div>
+    <div id="hostCtl" style="display:grid;gap:10px;justify-items:center">
+      <div class="chips" id="diffChips"></div>
+      <div class="row"><button class="btn" id="bSwap">役を入れ替える</button><button class="btn primary" id="bStart">はじめる</button></div>
+    </div>
+    <p class="status" id="lobbyStatus"></p>
+    <button class="btn" id="bLeave">タイトルへ</button>
+  </section>
+
+  <section class="ov" id="result" hidden>
+    <h2 id="resTitle"></h2>
+    <p class="sub" id="resText"></p>
+    <div class="row"><button class="btn primary" id="bNext">次の装置へ（役を交代）</button><button class="btn" id="bBack">準備にもどる</button></div>
+    <p class="status" id="resStatus"></p>
+  </section>
+
+  <div id="flash"></div>
+  <div id="toast" style="opacity:0"></div>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const pick=(R,a)=>a[Math.floor(R()*a.length)];
+const shuffle=(R,a)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const fmt=t=>{t=Math.max(0,Math.ceil(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
+
+/* ================= 仕掛けと説明書（どちらも同じ種から作る） ================= */
+const COL=[{n:'赤',c:'var(--wr)'},{n:'青',c:'var(--wb)'},{n:'黄',c:'var(--wy)'},{n:'白',c:'var(--ww)'},{n:'黒',c:'var(--wk)'},{n:'緑',c:'var(--wg)'}];
+const TYPES=['wires','keys','word','flash','button','maze'];
+const TNAME={wires:'色の線',keys:'記号ボタン',word:'文字とスイッチ',flash:'光る色',button:'大きなボタン',maze:'見えない迷路'};
+const DIFF=[{n:'やさしい',m:3,t:300},{n:'ふつう',m:4,t:270},{n:'むずかしい',m:5,t:240},{n:'達人',m:6,t:210}];
+const SY=['M4 20 L12 4 L20 20 Z M12 12 v5','M12 3 a9 9 0 1 0 .1 0 M12 8 a4 4 0 1 1 -.1 0','M5 5 h14 M12 5 v14 M7 19 h10','M3 12 q4.5 -11 9 0 t9 0','M6 4 v16 M18 4 v16 M6 12 h12',
+  'M5 7 l14 13 M19 7 l-14 13 M12 2 v5','M12 3 l8 9 l-8 9 l-8 -9 Z','M5 20 V10 a7 7 0 0 1 14 0 V20','M4 7 h16 l-8 13 Z M12 7 v-4','M12 4 v16 M6 9 l6 -5 l6 5 M6 15 l6 5 l6 -5',
+  'M19 8 a8 8 0 1 0 0 8 M12 12 h.2','M3 19 l5 -13 l4 9 l4 -9 l5 13','M18 4 h-12 v8 h12 v8 h-12','M12 3 v18 M5 8 h14 M8 16 h8','M4 12 h16 M12 4 a8 8 0 0 1 0 16',
+  'M6 20 l6 -14 l6 14 M8.5 14 h7 M12 2 v2','M5 4 l7 8 l7 -8 M12 12 v8 M8 20 h8','M4 12 q8 -11 16 0 q-8 11 -16 0 M12 12 h.2','M4 4 h16 v16 h-16 Z M4 4 l16 16','M12 3 a4 4 0 1 0 .1 0 M12 11 v10 M8 16 h8'];
+const svg=i=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',SY[i]);s.append(p);return s;};
+const WORDS=['橋','箸','はし','雨','飴','あめ','柿','牡蠣','かき','機械','機会','きかい','硬貨','効果','こうか','公園','講演','こうえん'];
+const BLAB=['止める','押す','長押し','解除'];
+// 説明書の中身
+function genRules(seed){
+  const R=rng(seed^0x1234567),Rl={};
+  // 色の線: 上から順に見て、最初に当てはまる行
+  {const rules=[],used=new Set();
+    while(rules.length<4){const t=pick(R,['none','ge2','one','last','batt','even']),x=Math.floor(R()*5),key=t+(t==='batt'||t==='even'?'':x);if(used.has(key))continue;used.add(key);
+      const acts=['i0','i1','l0','l1'];if(t==='ge2'||t==='one'||t==='last'){acts.push('fx','lx');}
+      rules.push({t,x,a:pick(R,acts)});}
+    Rl.wires={rules,def:pick(R,['i0','i1','l0','l1'])};}
+  // 記号: 5列（となりの列と3つ重なる）
+  {const P=shuffle(R,SY.map((_,i)=>i));Rl.keys=[0,1,2,3,4].map(c=>[0,1,2,3,4,5].map(j=>P[(c*3+j)%P.length]));}
+  Rl.word=WORDS.map(()=>1+Math.floor(R()*30));                               // 5つのスイッチの上げ下げ（全部下・全部上は使わない）
+  Rl.flash=[0,1].map(()=>[0,1,2].map(()=>shuffle(R,[0,1,2,5])));             // [偶数/奇数][ミスの数] → 光った色ごとの押す色
+  {const rules=[],used=new Set();
+    while(rules.length<4){const t=pick(R,['col','lab','both','batt']),c=pick(R,[0,1,2,3]),l=Math.floor(R()*4),n=1+Math.floor(R()*2),key=t+(t==='col'?c:t==='lab'?l:t==='both'?c+'-'+l:n);if(used.has(key))continue;used.add(key);
+      rules.push({t,c,l,n,hold:R()<.5});}
+    Rl.button={rules,def:R()<.5,digit:shuffle(R,[0,1,2,3,4,5]).slice(0,4)};}  // 帯の色（赤青黄白）→ 離すときに残り時間に含まれているべき数字
+  // 迷路4つ
+  Rl.maze=[0,1,2,3].map(()=>{const w=new Uint8Array(36).fill(3),seen=new Uint8Array(36),st=[Math.floor(R()*36)];seen[st[0]]=1;
+    while(st.length){const c=st[st.length-1],x=c%6,y=(c/6)|0,nb=[];if(x<5&&!seen[c+1])nb.push(c+1);if(x>0&&!seen[c-1])nb.push(c-1);if(y<5&&!seen[c+6])nb.push(c+6);if(y>0&&!seen[c-6])nb.push(c-6);
+      if(!nb.length){st.pop();continue;}const n=pick(R,nb);if(n===c+1)w[c]&=~1;else if(n===c-1)w[n]&=~1;else if(n===c+6)w[c]&=~2;else w[n]&=~2;seen[n]=1;st.push(n);}
+    for(let k=0;k<5;k++){const c=Math.floor(R()*36);if(c%6<5&&R()<.5)w[c]&=~1;else if(c<30)w[c]&=~2;}       // 少し抜け道を作る
+    return{w:[...w],mk:null};});
+  {const usedM=new Set();for(const m of Rl.maze){let a,b,k;do{a=Math.floor(R()*36);b=Math.floor(R()*36);k=Math.min(a,b)+'-'+Math.max(a,b);}while(a===b||usedM.has(k));usedM.add(k);m.mk=[a,b];}}
+  return Rl;
+}
+const wTxt={i0:'いちばん上の線',i1:'上から2番目の線',l0:'いちばん下の線',l1:'下から2番目の線'};
+function wireTarget(cols,a,x){const n=cols.length;if(a==='i0')return 0;if(a==='i1')return 1;if(a==='l0')return n-1;if(a==='l1')return n-2;if(a==='fx')return cols.indexOf(x);return cols.lastIndexOf(x);}
+function solveWires(cols,info,W){
+  for(const r of W.rules){const cnt=cols.filter(c=>c===r.x).length;
+    const ok=r.t==='none'?cnt===0:r.t==='ge2'?cnt>=2:r.t==='one'?cnt===1:r.t==='last'?cols[cols.length-1]===r.x:r.t==='batt'?info.batt>=2:info.even;
+    if(ok)return wireTarget(cols,r.a,r.x);}
+  return wireTarget(cols,W.def,0);
+}
+function buttonHold(d,info,B){for(const r of B.rules){const ok=r.t==='col'?d.col===r.c:r.t==='lab'?d.lab===r.l:r.t==='both'?d.col===r.c&&d.lab===r.l:info.batt>=r.n;if(ok)return r.hold;}return B.def;}
+// 装置
+function genBomb(seed,nMods){
+  const R=rng(seed),L='ACEFHJKLMNPRTUVWXY',rules=genRules(seed);
+  const serial=pick(R,[...L])+pick(R,[...L])+'-'+(100+Math.floor(R()*900)),batt=Math.floor(R()*4),info={serial,batt,even:(+serial.slice(-1))%2===0};
+  const types=shuffle(R,TYPES).slice(0,nMods);
+  const mods=types.map(t=>{
+    if(t==='wires'){const n=4+Math.floor(R()*3),cols=Array.from({length:n},()=>Math.floor(R()*5));return{t,cols,sol:solveWires(cols,info,rules.wires),st:{cut:0}};}
+    if(t==='keys'){const c=Math.floor(R()*5),four=shuffle(R,rules.keys[c]).slice(0,4);return{t,syms:shuffle(R,four),order:rules.keys[c].filter(s=>four.includes(s)),st:{n:0}};}
+    if(t==='word'){const w=Math.floor(R()*WORDS.length);let b;do{b=Math.floor(R()*32);}while(b===rules.word[w]);return{t,w,sol:rules.word[w],st:{b}};}
+    if(t==='flash'){return{t,seq:Array.from({length:4},()=>pick(R,[0,1,2,5])),st:{stage:0,p:0}};}
+    if(t==='button'){const d={t,col:pick(R,[0,1,2,3]),lab:Math.floor(R()*4),st:{held:0,strip:-1}};d.hold=buttonHold(d,info,rules.button);return d;}
+    const m=Math.floor(R()*4);let pos,goal;do{pos=Math.floor(R()*36);goal=Math.floor(R()*36);}while(Math.abs(pos%6-goal%6)+Math.abs(((pos/6)|0)-((goal/6)|0))<5);
+    return{t,m,goal,st:{pos}};});
+  return{seed,info,rules,mods};
+}
+
+/* ================= 進行（ホストが持つ） ================= */
+let mode='title';   // title | host | guest | solo
+let G=null;         // ホストの状態
+let B=null;         // いまの装置（全員が種から作る）
+const ME={nm:'',acts:[],actN:0,view:'device'};
+function newGame(){G={ph:'lobby',seed:0,diff:0,worker:0,tl:0,strikes:0,solved:[],round:0,streak:0,why:'',names:[ME.nm,''],guest:false,lastAct:0,ev:0,evK:'',clock:0};}
+function startRound(){
+  G.seed=1+Math.floor(Math.random()*2e9);const d=DIFF[G.diff];B=genBomb(G.seed,d.m);G.tl=d.t;G.strikes=0;G.solved=B.mods.map(()=>0);G.ph='play';G.round++;G.why='';G.clock=0;
+}
+function strike(mi){G.strikes++;G.ev++;G.evK='x'+mi;if(G.strikes>=3){G.ph='lose';G.why='ミスが3回になった';G.streak=0;}}
+function solve(mi){G.solved[mi]=1;G.ev++;G.evK='o'+mi;if(G.solved.every(Boolean)){G.ph='win';G.streak++;}}
+function act(mi,a,b){
+  if(!G||G.ph!=='play')return;const m=B.mods[mi];if(!m||G.solved[mi])return;const s=m.st;
+  if(m.t==='wires'){if(s.cut&(1<<a))return;s.cut|=1<<a;if(a===m.sol)solve(mi);else strike(mi);}
+  else if(m.t==='keys'){const sym=m.syms[a];if(m.order.indexOf(sym)<s.n)return;if(sym===m.order[s.n]){s.n++;if(s.n===4)solve(mi);}else{s.n=0;strike(mi);}}
+  else if(m.t==='word'){if(a<5)s.b^=1<<a;else if(s.b===m.sol)solve(mi);else strike(mi);}
+  else if(m.t==='flash'){const map=B.rules.flash[B.info.even?0:1][Math.min(2,G.strikes)],want=map[[0,1,2,5].indexOf(m.seq[s.p])];
+    if(a===want){s.p++;if(s.p===s.stage+2){s.stage++;s.p=0;if(s.stage===3)solve(mi);}}else{s.p=0;strike(mi);}}
+  else if(m.t==='button'){
+    if(a===1){if(s.held)return;s.held=1;s.t0=G.clock;s.strip=Math.floor(Math.random()*4);}
+    else{if(!s.held)return;const dur=G.clock-s.t0;s.held=0;const strip=s.strip;s.strip=-1;
+      if(!m.hold){if(dur<.9)solve(mi);else strike(mi);}
+      else if(dur<.9)strike(mi);
+      else{const dg=String(B.rules.button.digit[strip]);if(fmt(G.tl).includes(dg)||fmt(G.tl+.6).includes(dg))solve(mi);else strike(mi);}}}
+  else if(m.t==='maze'){const w=B.rules.maze[m.m].w,p=s.pos,x=p%6,y=(p/6)|0;let n=-1;
+    if(a===0&&y>0&&!(w[p-6]&2))n=p-6;if(a===1&&x<5&&!(w[p]&1))n=p+1;if(a===2&&y<5&&!(w[p]&2))n=p+6;if(a===3&&x>0&&!(w[p-1]&1))n=p-1;
+    if(n<0){strike(mi);return;}s.pos=n;if(n===m.goal)solve(mi);}
+}
+function hostTick(dt){
+  if(G.ph==='play'){G.clock+=dt;G.tl-=dt;if(G.tl<=0){G.tl=0;G.ph='lose';G.why='時間切れ';G.streak=0;}}
+}
+function snapshot(){return{sq:++nq.sq,ph:G.ph,sd:G.seed,df:G.diff,w:G.worker,tl:Math.round(G.tl*10)/10,sk:G.strikes,so:G.solved,rd:G.round,stk:G.streak,why:G.why,nm:G.names,g:G.guest?1:0,ev:G.ev,evk:G.evK,
+  st:B?B.mods.map(m=>m.st):[],pe:G.pe||0};}
+
+/* ================= 画面（全員） ================= */
+const C={ph:'',seed:0,df:0,w:0,tl:0,sk:0,so:[],rd:0,stk:0,why:'',nm:['',''],g:0,ev:0,st:[]};
+let viewKey='',manKey='',manTab='はじめに';
+const mySlot=()=>mode==='guest'?1:0;
+const iAmWorker=()=>mode==='solo'||C.w===mySlot();
+function applySnap(s){
+  if(!s||typeof s!=='object')return;
+  if(s.sq!==nq.lastSq){nq.lastSq=s.sq;nq.n++;if(s.pe>0){const r=performance.now()-s.pe;if(r>=0&&r<20000)nq.rtt=nq.rtt?nq.rtt*.8+r*.2:r;}}
+  if(s.sd&&s.sd!==C.seed){C.seed=s.sd;if(mode==='guest')B=genBomb(s.sd,DIFF[s.df].m);viewKey='';manKey='';manTab='はじめに';ME.view='device';ME.acts=[];}
+  if(mode==='guest'&&B&&Array.isArray(s.st))s.st.forEach((st,i)=>{if(B.mods[i]&&st)B.mods[i].st=st;});
+  if(s.ev!==C.ev){C.ev=s.ev;feedback(s.evk||'');}
+  if(s.ph!==C.ph){if(s.ph==='win')beep(880,.5,'triangle');if(s.ph==='lose')boom();}
+  Object.assign(C,{ph:s.ph,df:s.df,w:s.w,tl:s.tl,sk:s.sk,so:s.so||[],rd:s.rd,stk:s.stk,why:s.why,nm:s.nm||['',''],g:s.g});
+}
+let badMod=-1,badT=0;
+function feedback(k){
+  const mi=+k.slice(1);
+  if(k[0]==='x'){$('#flash').style.opacity=.55;setTimeout(()=>$('#flash').style.opacity=0,120);beep(110,.35,'sawtooth');try{navigator.vibrate&&navigator.vibrate(120);}catch(e){}badMod=mi;badT=performance.now();viewKey='';}
+  else if(k[0]==='o'){beep(660,.12,'square');setTimeout(()=>beep(990,.18,'square'),110);}
+}
+function doAct(mi,a,b){
+  if(C.ph!=='play'||!iAmWorker())return;
+  if(mode==='guest'){ME.actN++;ME.acts.push([ME.actN,mi,a|0,b|0]);if(ME.acts.length>10)ME.acts.shift();net.sendT=0;}
+  else act(mi,a|0,b|0);
+}
+// 音（最初に画面を押したときから鳴らせる）
+let AC=null;
+function beep(f,d,type){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=f;
+  g.gain.setValueAtTime(.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}}
+function boom(){beep(70,.9,'sawtooth');setTimeout(()=>beep(45,1.1,'sawtooth'),80);try{navigator.vibrate&&navigator.vibrate([200,60,300]);}catch(e){}}
+addEventListener('pointerdown',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){}},{once:false,passive:true});
+
+/* ---------- 作業役の装置 ---------- */
+function renderDevice(){
+  const key=JSON.stringify([C.seed,C.so,B&&B.mods.map(m=>m.st),badMod,C.sk]);if(key===viewKey)return;viewKey=key;
+  const box=$('#device');if(!B){box.replaceChildren();return;}
+  const tag=el('div');tag.id='tag';tag.append(el('span',null,'製造番号'),el('span','tagp',B.info.serial));const bt=el('span','batt');bt.append(el('span',null,'電池 '+B.info.batt+'本　'));for(let i=0;i<B.info.batt;i++)bt.append(el('i'));tag.append(bt);
+  const nodes=[tag];
+  B.mods.forEach((m,mi)=>{
+    const d=el('section','mod'+(C.so[mi]?' done':'')+(badMod===mi&&performance.now()-badT<400?' bad':''));const h=el('h3',null,TNAME[m.t]);h.append(el('span','lamp'));d.append(h);const s=m.st;
+    if(m.t==='wires'){const w=el('div','wires');m.cols.forEach((c,i)=>{const b=el('button','wire'+(s.cut&(1<<i)?' cut':''));b.style.setProperty('--c',COL[c].c);b.setAttribute('aria-label',(i+1)+'本目 '+COL[c].n);
+        b.append(el('span','no',String(i+1)),el('span','ln'));b.onclick=()=>doAct(mi,i);w.append(b);});d.append(w);}
+    else if(m.t==='keys'){const k=el('div','keys');m.syms.forEach((sy,i)=>{const b=el('button','key'+(m.order.indexOf(sy)<s.n?' on':''));b.append(svg(sy));b.onclick=()=>doAct(mi,i);k.append(b);});d.append(k);}
+    else if(m.t==='word'){d.append(el('div','word',WORDS[m.w]));const sw=el('div','sws');for(let i=0;i<5;i++){const b=el('button','sw'+(s.b&(1<<i)?' up':''));b.setAttribute('aria-label','スイッチ'+(i+1));b.onclick=()=>doAct(mi,i);sw.append(b);}
+      const ok=el('button','ok','これで決定');ok.onclick=()=>doAct(mi,5);d.append(sw,ok);}
+    else if(m.t==='flash'){const p=el('div','pads');p.dataset.mi=mi;[0,1,2,5].forEach(c=>{const b=el('button','padb',COL[c].n);b.style.setProperty('--c',COL[c].c);b.dataset.c=c;b.onclick=()=>doAct(mi,c);p.append(b);});
+      const dots=el('div','dots');for(let i=0;i<3;i++)dots.append(el('i',i<s.stage?'on':null));d.append(p,dots);}
+    else if(m.t==='button'){const w=el('div','bigwrap'),b=el('button','big'+(s.held?' held':''),BLAB[m.lab]);b.style.setProperty('--c',COL[m.col].c);if(m.col===1)b.style.setProperty('--fc','#fff');
+      b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch(_){}doAct(mi,1);});const up=()=>doAct(mi,0);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('contextmenu',e=>e.preventDefault());
+      const st=el('div','strip'+(s.held&&s.strip>=0?' on':''));if(s.strip>=0)st.style.setProperty('--c',COL[s.strip].c);w.append(b,st);d.append(w);}
+    else{const mz=B.rules.maze[m.m],g=el('div','maze');for(let c=0;c<36;c++)g.append(el('div','cell'+(mz.mk.includes(c)?' mk':'')+(c===s.pos?' me':c===m.goal?' goal':'')));
+      const ar=el('div','arrows');[[null],[0,'▲'],[null],[3,'◀'],[2,'▼'],[1,'▶']].forEach(([a,t])=>{if(a==null){ar.append(el('span'));return;}const b=el('button',null,t);b.onclick=()=>doAct(mi,a);ar.append(b);});d.append(g,ar);}
+    nodes.push(d);});
+  const keep=box.scrollTop;box.replaceChildren(...nodes);box.scrollTop=keep;
+}
+// 「光る色」の点滅（各自の画面で動かす）
+function flashAnim(now){
+  if(!B)return;
+  for(const p of document.querySelectorAll('.pads')){const m=B.mods[+p.dataset.mi];if(!m||C.so[+p.dataset.mi])continue;const n=m.st.stage+2,step=.65,cyc=n*step+1.3,t=(now/1000)%cyc,i=Math.floor(t/step);
+    const lit=i<n&&t%step<.42?m.seq[i]:-1;for(const b of p.children)b.classList.toggle('lit',+b.dataset.c===lit);}
+}
+
+/* ---------- 指示役の説明書 ---------- */
+const dot=c=>{const d=el('span','dot');d.style.setProperty('--c',COL[c].c);return d;};
+const cn=c=>{const s=el('span');s.append(dot(c),COL[c].n);return s;};
+function renderManual(){
+  const key=C.seed+'|'+manTab;if(key===manKey)return;manKey=key;if(!B)return;const R=B.rules;
+  const tabs=['はじめに',...TYPES.map(t=>TNAME[t])];
+  $('#tabs').replaceChildren(...tabs.map(t=>{const b=el('button',t===manTab?'sel':null,t);b.onclick=()=>{manTab=t;manKey='';};return b;}));
+  const d=el('div'),H=(t)=>d.append(el('h2',null,t)),P=(t)=>{const p=el('p');p.innerHTML='';p.textContent=t;d.append(p);return p;},ASK=t=>d.append(el('div','ask','相手に聞くこと: '+t));
+  if(manTab==='はじめに'){H('装置の止め方');P('あなたは指示役です。装置は相手の画面にしかありません。相手に装置のようすを言葉で説明してもらい、この説明書のどの手順に当てはまるかを調べて、やることを伝えてください。');
+    const ol=el('ol');['まず、装置にどんな仕掛けがいくつあるかを聞く。','「製造番号」と「電池の本数」を聞いてメモする（いくつかの仕掛けで使う）。','仕掛けごとに、上のタブから同じ名前のページを開く。','ミスは3回まで。時間が切れても失敗。あせらず、でも急いで。'].forEach(t=>ol.append(el('li',null,t)));d.append(ol);
+    d.append(el('h4',null,'仕掛けの名前'));P(TYPES.map(t=>TNAME[t]).join('・')+'（この中のいくつかが付いている）');}
+  else if(manTab===TNAME.wires){H('色の線');ASK('線は何本か。上から順に何色か。');P('下の行を上から順に見て、最初に当てはまった行のとおりに、線を1本だけ切らせる。');
+    const ol=el('ol');for(const r of R.wires.rules){const li=el('li'),x=COL[r.x].n;
+      const cond=r.t==='none'?x+'の線が1本もない':r.t==='ge2'?x+'の線が2本以上ある':r.t==='one'?x+'の線がちょうど1本だけある':r.t==='last'?'いちばん下の線が'+x:r.t==='batt'?'電池が2本以上ある':'製造番号の最後の数字が偶数';
+      const actT=r.a==='fx'?'いちばん上にある'+x+'の線':r.a==='lx'?'いちばん下にある'+x+'の線':wTxt[r.a];
+      li.append(cond+' なら → ');li.append(el('b',null,actT+'を切る'));ol.append(li);}
+    const li=el('li');li.append('どれにも当てはまらないなら → ',el('b',null,wTxt[R.wires.def]+'を切る'));ol.append(li);d.append(ol);}
+  else if(manTab===TNAME.keys){H('記号ボタン');ASK('4つのボタンに描いてある記号の形。');P('下の5つの列のうち、4つの記号がすべて入っている列を探す。その列の上にある記号から順に押させる。');
+    const cols=el('div','cols');R.keys.forEach((c,i)=>{const cc=el('div','col');cc.append(el('b',null,(i+1)+'列目'));c.forEach(sy=>cc.append(svg(sy)));cols.append(cc);});d.append(cols);P('記号に名前はありません。「三角に棒」「うずまきに点」のように、形を言葉で伝え合ってください。');}
+  else if(manTab===TNAME.word){H('文字とスイッチ');ASK('画面に出ている文字（漢字か、ひらがなか、どの漢字かまで）。');P('文字に合わせて、5つのスイッチを左から順に上げ下げし、「これで決定」を押させる。同じ読みの言葉が混ざっているので注意。');
+    const w=el('div','tw'),t=el('table'),hr=el('tr');['文字','左から1','2','3','4','5'].forEach(x=>hr.append(el('th',null,x)));t.append(hr);
+    WORDS.forEach((wd,i)=>{const tr=el('tr');tr.append(el('th',null,wd));for(let k=0;k<5;k++)tr.append(el('td',null,R.word[i]&(1<<k)?'上':'下'));t.append(tr);});w.append(t);d.append(w);}
+  else if(manTab===TNAME.flash){H('光る色');ASK('どの色が、どの順番で光るか。製造番号の最後の数字。いまのミスの数。');P('光った順番のとおりに、下の表で置きかえた色を押させる。成功するたびに光る数が1つ増え、3回成功で止まる。ミスの数が増えると、使う行が変わる。');
+    [0,1].forEach(par=>{d.append(el('h4',null,'製造番号の最後の数字が'+(par===0?'偶数':'奇数')+'のとき'));const w=el('div','tw'),t=el('table'),hr=el('tr');hr.append(el('th',null,'光った色 →'));[0,1,2,5].forEach(c=>{const th=el('th');th.append(cn(c));hr.append(th);});t.append(hr);
+      [0,1,2].forEach(sk=>{const tr=el('tr');tr.append(el('th',null,'ミス'+sk+'回'+(sk===2?'':'')+'のとき押す色'));R.flash[par][sk].forEach(c=>{const td=el('td');td.append(cn(c));tr.append(td);});t.append(tr);});w.append(t);d.append(w);});}
+  else if(manTab===TNAME.button){H('大きなボタン');ASK('ボタンの色と、書いてある文字。電池の本数。');P('下の行を上から順に見て、最初に当てはまった行に従う。');
+    const ol=el('ol'),res=h=>el('b',null,h?'押したままにする（下の「押したままのとき」へ）':'ポンと押してすぐ離す');
+    for(const r of R.button.rules){const li=el('li');const cond=r.t==='col'?'ボタンが'+COL[r.c].n:r.t==='lab'?'文字が「'+BLAB[r.l]+'」':r.t==='both'?'ボタンが'+COL[r.c].n+'で、文字が「'+BLAB[r.l]+'」':'電池が'+r.n+'本以上ある';li.append(cond+' なら → ',res(r.hold));ol.append(li);}
+    const li=el('li');li.append('どれにも当てはまらないなら → ',res(R.button.def));ol.append(li);d.append(ol);
+    d.append(el('h4',null,'押したままのとき'));P('押し続けると、横の帯が光る。帯の色を聞き、残り時間の表示のどこかに下の数字が出ているあいだに離させる（例: 数字が4なら、2:41 や 1:04 のとき）。');
+    const t=el('table'),hr=el('tr'),tr=el('tr');hr.append(el('th',null,'帯の色'));tr.append(el('th',null,'この数字が出ているとき離す'));[0,1,2,3].forEach((c,i)=>{const th=el('th');th.append(cn(c));hr.append(th);tr.append(el('td',null,String(R.button.digit[i])));});t.append(hr,tr);d.append(t);}
+  else{H('見えない迷路');ASK('緑の輪が付いている2つのマスの場所（左から何番目、上から何番目）。白い四角（自分）と赤い三角（ゴール）の場所。');
+    P('相手の画面には壁が見えない。緑の輪の場所が同じ迷路を下から探し、壁にぶつからない道順を伝えて、白い四角を赤い三角まで動かさせる。壁にぶつかるとミスになる。');
+    const g=el('div','mzs');R.maze.forEach(m=>{const z=el('div','mz');for(let c=0;c<36;c++)z.append(el('i',((m.w[c]&1)&&c%6<5?'e ':'')+((m.w[c]&2)&&c<30?'s ':'')+(m.mk.includes(c)?'mk':'')));g.append(z);});d.append(g);}
+  const pg=$('#page');pg.replaceChildren(d);pg.scrollTop=0;
+}
+
+/* ---------- 画面の切り替え ---------- */
+let scrKey='';
+function updateScreens(){
+  const ph=mode==='title'?'title':C.ph;
+  $('#title').hidden=ph!=='title';$('#lobby').hidden=ph!=='lobby';$('#result').hidden=!(ph==='win'||ph==='lose');
+  const playing=ph==='play';$('#bar').hidden=!playing;
+  const worker=iAmWorker(),showDev=playing&&worker&&(mode!=='solo'||ME.view==='device'),showMan=playing&&(!worker||(mode==='solo'&&ME.view==='manual'));
+  $('#device').hidden=!showDev;$('#manual').hidden=!showMan;
+  if(playing){
+    const t=$('#timer');t.textContent=fmt(C.tl);t.classList.toggle('calm',C.tl>60);
+    [...$('#strikes').children].forEach((e,i)=>e.classList.toggle('on',i<C.sk));
+    const r=$('#role');const k=mode+C.w;if(r.dataset.k!==k){r.dataset.k=k;r.replaceChildren(el('b',null,mode==='solo'?'練習':worker?'作業役':'指示役'),mode==='solo'?'両方の画面を見られます':worker?'装置のようすを伝えよう':'説明書を読んで指示しよう');}
+    const f=$('#flip');f.hidden=mode!=='solo';f.textContent=ME.view==='device'?'説明書を見る':'装置を見る';
+    if(showDev)renderDevice();if(showMan)renderManual();
+  }
+  if(ph==='lobby'){
+    const key=JSON.stringify([C.nm,C.w,C.df,C.g,mode,net.code,C.stk]);if(key!==scrKey){scrKey=key;
+      $('#codeRow').hidden=!net.code;$('#lobbyCode').textContent=net.code||'';
+      const cards=[['作業役','装置を見て、ようすを言葉で伝える。言われたとおりに線を切り、ボタンを押す。',C.w],['指示役','説明書を読み、相手の話から正しい手順を探して伝える。装置は見えない。',1-C.w]].map(([n,dsc,slot])=>{
+        const c=el('div','rolec'+(slot===mySlot()||mode==='solo'?' me':''));c.append(el('b',null,n+'：'+(mode==='solo'?'あなた（練習）':(C.nm[slot]||'（まだいない）')+(slot===mySlot()?'（あなた）':''))),el('small',null,dsc));return c;});
+      $('#roles').replaceChildren(...cards);
+      const host=mode!=='guest';$('#hostCtl').hidden=!host;
+      if(host){$('#diffChips').replaceChildren(...DIFF.map((d,i)=>{const b=el('button','chip'+(i===G.diff?' sel':''),d.n+'（'+d.m+'個・'+fmt(d.t)+'）');b.onclick=()=>{G.diff=i;};return b;}));
+        $('#bSwap').hidden=mode==='solo';$('#bStart').disabled=mode==='host'&&!C.g;}
+      $('#lobbyStatus').textContent=mode==='guest'?'相手が始めるのを待っています。':mode==='host'&&!C.g?'相手が入るのを待っています。合言葉を伝えてください。':mode==='solo'?'練習では、装置と説明書を切り替えながら、ひとりで解けます。':'準備ができたら「はじめる」を押してください。'+(C.stk>1?'　連続成功 '+C.stk+'回':'');}
+  }
+  if(ph==='win'||ph==='lose'){
+    const key=ph+C.rd+mode;if(key!==scrKey){scrKey=key;
+      const h=$('#resTitle');h.textContent=ph==='win'?'解除成功！':'失敗…';h.className=ph;
+      const left=B?B.mods.filter((m,i)=>!C.so[i]).map(m=>TNAME[m.t]):[];
+      $('#resText').textContent=ph==='win'?'残り時間 '+fmt(C.tl)+'、ミス '+C.sk+'回。'+(C.stk>1?'連続成功 '+C.stk+'回！':''):C.why+'。'+(left.length?'残っていた仕掛け: '+left.join('・'):'');
+      const host=mode!=='guest';$('#bNext').hidden=!host;$('#bBack').hidden=!host;$('#bNext').textContent=mode==='solo'?'次の装置へ':'次の装置へ（役を交代）';
+      $('#resStatus').textContent=host?'':'相手が次へ進むのを待っています。';}
+  }
+}
+
+/* ================= 通信（実機で確認できた設定） ================= */
+const net={room:null,nr:null,code:null,myPeer:null,p2p:false,sendT:0,off:null,guest:null,guestPeer:null};
+const nq={n:0,rtt:0,t:0,sq:0,lastSq:-1,txt:''};
+const CODE_CH='abcdefghjkmnpqrstuvwxyz23456789';
+function makeP2P(){return{join:name=>Promise.resolve(p2pRoom(name))};}
+function p2pRoom(name){
+  const GRACE=60000,hostId='kaijo-han-'+name;
+  let peer=null,myId=null,ready=null,closed=false,lastSend=0,seq=0,role=null,lastTry=0;const mine={};
+  const conns=new Map(),hs=new Set();
+  const snap=()=>{const a=[];if(myId)a.push({peer:myId,sameTab:true,presence:mine});for(const [id,c] of conns)if(c.presence)a.push({peer:id,sameTab:false,presence:c.presence});return a;};
+  let queued=false;
+  const fire=()=>{if(queued)return;queued=true;setTimeout(()=>{queued=false;if(closed)return;const p=snap();for(const h of [...hs]){try{h({peers:p});}catch(e){console.error(e);}}},0);};
+  const sendAll=()=>{lastSend=performance.now();const m={q:++seq,p:mine};for(const c of conns.values())if(c.conn.open&&!c.dead){try{c.conn.send(m);}catch(e){}}};
+  const wire=conn=>{const rec={conn,presence:null,t:performance.now(),q:0,dead:false};
+    conn.on('open',()=>{const old=conns.get(conn.peer);if(old&&old!==rec){rec.presence=old.presence;try{old.conn.close();}catch(e){}}rec.t=performance.now();conns.set(conn.peer,rec);try{conn.send({q:++seq,p:mine});}catch(e){}fire();});
+    conn.on('data',d=>{if(!d||typeof d!=='object'||!d.p||typeof d.p!=='object')return;rec.t=performance.now();if(d.q<=rec.q)return;rec.q=d.q;rec.presence=d.p;if(conns.get(conn.peer)!==rec&&!rec.dead)conns.set(conn.peer,rec);fire();});
+    const drop=()=>{rec.dead=true;};conn.on('close',drop);conn.on('error',drop);return rec;};
+  const tryConnect=()=>{lastTry=performance.now();try{if(peer.disconnected&&!peer.destroyed)peer.reconnect();wire(peer.connect(hostId,{reliable:false,serialization:'json'}));}catch(e){}};
+  const tick=()=>{if(closed)return;const now=performance.now();
+    for(const [id,c] of conns)if(now-c.t>GRACE){try{c.conn.close();}catch(e){}conns.delete(id);fire();}
+    if(role==='guest'&&myId){const c=conns.get(hostId);if((!c||c.dead||!c.conn.open||now-c.t>10000)&&now-lastTry>2500)tryConnect();}
+    if(role==='host'&&peer&&peer.disconnected&&!peer.destroyed&&now-lastTry>2500){lastTry=now;try{peer.reconnect();}catch(e){}}
+    if(now-lastSend>1500)sendAll();};
+  const iv=setInterval(tick,1000);const onVis=()=>{if(!document.hidden)tick();};document.addEventListener('visibilitychange',onVis);
+  const start=r=>{role=r;ready=new Promise((res,rej)=>{let done=false;const fail=e=>{if(!done){done=true;rej(e);}};
+      try{peer=role==='host'?new Peer(hostId):new Peer();}catch(e){fail(e);return;}
+      peer.on('error',fail);
+      peer.on('open',id=>{myId=id;if(role==='host'){peer.on('connection',wire);done=true;res();fire();}
+        else{lastTry=performance.now();const c=peer.connect(hostId,{reliable:false,serialization:'json'});wire(c);c.on('open',()=>{if(!done){done=true;res();}});}});
+      setTimeout(()=>fail(new Error('timeout')),15000);});return ready;};
+  return{presence(patch){for(const k in patch){if(patch[k]===null)delete mine[k];else mine[k]=patch[k];}if(!ready){if(!patch.role)return Promise.resolve();return start(patch.role);}sendAll();return ready;},
+    peers:snap,onPeers(h){hs.add(h);fire();return()=>hs.delete(h);},
+    leave(){closed=true;clearInterval(iv);document.removeEventListener('visibilitychange',onVis);hs.clear();try{if(peer)peer.destroy();}catch(e){}return Promise.resolve();}};
+}
+async function initNet(){
+  try{net.room=window.claude&&window.claude.use?await window.claude.use('room'):null;}catch(e){net.room=null;}
+  if(!net.room&&typeof window.Peer==='function'){net.room=makeP2P();net.p2p=true;}
+  $('#bSolo').disabled=false;
+  if(net.room){$('#bHost').disabled=false;$('#bJoin').disabled=false;$('#titleStatus').textContent='';}
+  else $('#titleStatus').textContent='この画面では通信が使えないため、ひとりでの練習のみ遊べます。';
+}
+function saveName(){ME.nm=($('#nameIn').value||'').trim().slice(0,8)||'なまえなし';try{localStorage.setItem('kj-name',ME.nm);}catch(e){}}
+async function hostRoom(){
+  saveName();let code='';for(let i=0;i<4;i++)code+=CODE_CH[Math.floor(Math.random()*CODE_CH.length)];
+  const st=$('#titleStatus');st.textContent='部屋を準備しています…';st.className='status';
+  try{net.nr=await net.room.join('kj-'+code);net.code=code;await net.nr.presence({role:'host'});
+    net.off=net.nr.onPeers(ch=>{const gs=ch.peers.filter(p=>!p.sameTab&&p.presence&&p.presence.role==='guest');const g=gs.find(p=>p.peer===net.guestPeer)||gs[0];net.guestPeer=g?g.peer:null;net.guest=g?g.presence:null;});
+    mode='host';newGame();C.ph='';scrKey='';
+  }catch(e){st.textContent='部屋を作れませんでした。少し待ってからもう一度試してください。';st.className='status err';await leaveNet();}
+}
+async function joinRoom(){
+  saveName();const code=$('#codeIn').value.toLowerCase().trim(),st=$('#titleStatus');
+  if(!/^[a-z0-9]{4}$/.test(code)){st.textContent='合言葉は英数字4文字です';st.className='status err';return;}
+  st.textContent='部屋を探しています…';st.className='status';
+  try{await leaveNet();net.nr=await net.room.join('kj-'+code);net.code=code;await net.nr.presence({role:'guest',i:myInput()});
+    let found=false;
+    await new Promise(res=>{const t0=performance.now();const off=net.nr.onPeers(ch=>{if(ch.peers.some(p=>!p.sameTab&&p.presence&&p.presence.role==='host')){found=true;off();res();}});
+      const iv=setInterval(()=>{if(found||performance.now()-t0>12000){clearInterval(iv);try{off();}catch(e){}res();}},200);});
+    if(!found)throw new Error('nohost');
+    mode='guest';C.ph='';C.seed=0;scrKey='';
+    net.off=net.nr.onPeers(ch=>{const h=ch.peers.find(p=>!p.sameTab&&p.presence&&p.presence.role==='host');
+      if(!h){if(mode==='guest'){toast('相手との接続が切れました');toTitle();}return;}
+      if(h.presence.s)applySnap(h.presence.s);});
+    st.textContent='';
+  }catch(e){st.textContent='その合言葉の部屋につながりませんでした。合言葉と、相手が部屋を開いたままかを確かめてください。';st.className='status err';await leaveNet();}
+}
+async function leaveNet(){try{if(net.off)net.off();}catch(e){}net.off=null;if(net.nr){try{await net.nr.leave();}catch(e){}}net.nr=null;net.code=null;net.guest=null;net.guestPeer=null;}
+const myInput=()=>({nm:ME.nm,acts:ME.acts,pt:Math.round(performance.now())});
+function hostSync(){
+  const g=net.guest;G.guest=!!g;
+  if(!g){G.names[1]='';return;}
+  const i=g.i;if(!i||typeof i!=='object')return;G.names[1]=String(i.nm||'').slice(0,8)||'あいて';G.pe=+i.pt||0;
+  if(Array.isArray(i.acts))for(const a of i.acts){if(!Array.isArray(a)||(a[0]|0)<=G.lastAct)continue;G.lastAct=a[0]|0;if(G.worker===1)act(a[1]|0,a[2]|0,a[3]|0);}
+}
+let lastSnap=null;
+function netTick(dt){
+  if(!net.nr)return;net.sendT-=dt;if(net.sendT>0)return;net.sendT=1/12;
+  if(mode==='host'&&G)net.nr.presence({role:'host',s:lastSnap}).catch(()=>{});
+  else if(mode==='guest')net.nr.presence({role:'guest',i:myInput()}).catch(()=>{});
+}
+function netQuality(dt){
+  nq.t+=dt;if(nq.t<1)return;const r=nq.n/nq.t;nq.n=0;nq.t=0;let t='';
+  if(mode==='guest'&&C.ph==='play')t=r<1?'通信が途切れました…':r<5?'通信: 途切れがち':nq.rtt>700?'通信: 遅い':'';
+  if(t!==nq.txt){nq.txt=t;const e=$('#netq');e.textContent=t;e.className=t?'bad':'';}
+}
+
+/* ================= ボタン ================= */
+let toastT=null;
+function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,2000);}
+function toTitle(){leaveNet();mode='title';G=null;B=null;C.ph='';C.seed=0;scrKey='';}
+$('#bHost').onclick=()=>{if(net.room)hostRoom();};
+$('#bJoin').onclick=()=>{if(net.room)joinRoom();};
+$('#bSolo').onclick=()=>{saveName();mode='solo';newGame();C.ph='';scrKey='';};
+$('#bLeave').onclick=toTitle;
+$('#bSwap').onclick=()=>{if(G&&G.ph==='lobby')G.worker=1-G.worker;};
+$('#bStart').onclick=()=>{if(G&&G.ph==='lobby'&&(mode==='solo'||G.guest)){if(mode==='solo')G.worker=0;startRound();}};
+$('#bNext').onclick=()=>{if(G&&(G.ph==='win'||G.ph==='lose')){if(mode!=='solo')G.worker=1-G.worker;startRound();}};
+$('#bBack').onclick=()=>{if(G)G.ph='lobby';};
+$('#flip').onclick=()=>{ME.view=ME.view==='device'?'manual':'device';viewKey='';manKey='';};
+
+/* ================= メインループ ================= */
+let last=performance.now(),tickS=-1;
+function frame(now){
+  const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
+  if((mode==='host'||mode==='solo')&&G){if(mode==='host')hostSync();G.names[0]=ME.nm;hostTick(dt);lastSnap=snapshot();applySnap(lastSnap);}
+  else if(mode==='guest'&&C.ph==='play')C.tl=Math.max(0,C.tl-dt);
+  if(C.ph==='play'&&mode!=='title'){const sec=Math.ceil(C.tl);if(sec!==tickS){tickS=sec;if(sec<=30&&sec>0)beep(sec<=10?1200:900,.05,'square');}}
+  netTick(dt);updateScreens();flashAnim(now);netQuality(dt);
+  requestAnimationFrame(frame);
+}
+try{const n=localStorage.getItem('kj-name');if(n)ME.nm=n.slice(0,8);}catch(e){}
+$('#nameIn').value=ME.nm;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode!=='title'){try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}}});
+requestAnimationFrame(frame);
+initNet();
+window.__kj={get G(){return G;},get B(){return B;},C,ME,net,genBomb,genRules,solveWires,act:(a,b,c)=>act(a,b,c),get mode(){return mode;}};
+})();
+</script>
